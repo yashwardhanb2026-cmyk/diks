@@ -1329,6 +1329,25 @@ class NutriScoreApp {
     this.badges.fiber.textContent = `${nut["fiber_100g"].toFixed(1)} g`;
     this.badges.proteins.textContent = `${nut["proteins_100g"].toFixed(1)} g`;
 
+    Object.values(this.sliders).forEach(slider => {
+      const min = Number(slider.min) || 0;
+      const max = Number(slider.max) || 100;
+      const value = Number(slider.value) || 0;
+      const progress = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+      slider.style.setProperty("--range-progress", `${progress}%`);
+    });
+
+    if (triggerRecompute && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const activeKey = Object.keys(this.sliders).find(key => this.sliders[key] === document.activeElement);
+      const activeBadge = activeKey && this.badges[activeKey];
+      if (activeBadge && typeof activeBadge.animate === "function") {
+        activeBadge.animate(
+          [{ transform: "translateY(2px)", opacity: 0.7 }, { transform: "translateY(0)", opacity: 1 }],
+          { duration: 170, easing: "ease-out" }
+        );
+      }
+    }
+
     const featVec = [nut["energy-kcal_100g"], nut["sugars_100g"], nut["saturated-fat_100g"], nut["salt_100g"], nut["fiber_100g"], nut["proteins_100g"]];
     const mlRes = evaluateXGB(EMBEDDED_XGB, featVec);
     const officialRes = calculateOfficialNutriScore(nut);
@@ -1338,9 +1357,20 @@ class NutriScoreApp {
 
     const tunerBadge = document.getElementById("tuner-live-grade");
     if (tunerBadge) {
+      const gradeChanged = tunerBadge.textContent !== grade;
       tunerBadge.textContent = grade;
       tunerBadge.style.backgroundColor = gradeColor;
       tunerBadge.style.color = grade === 'C' ? '#000' : '#fff';
+      if (gradeChanged && triggerRecompute && !window.matchMedia("(prefers-reduced-motion: reduce)").matches && typeof tunerBadge.animate === "function") {
+        tunerBadge.animate(
+          [
+            { transform: "scale(0.82)", opacity: 0.72 },
+            { transform: "scale(1.08)", opacity: 1, offset: 0.62 },
+            { transform: "scale(1)" }
+          ],
+          { duration: 280, easing: "cubic-bezier(0.2, 0.75, 0.25, 1)" }
+        );
+      }
     }
 
     const tunerDesc = document.getElementById("tuner-live-score");
