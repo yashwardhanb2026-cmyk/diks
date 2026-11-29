@@ -394,6 +394,67 @@ const SAMPLES = {
   }
 };
 
+// Barcode image decoding uses an abstract base and interchangeable backends.
+// The backend owns its detector privately; the app calls the shared decode API.
+class BarcodeImageDecoder {
+  async decode(_image) {
+    throw new Error("BarcodeImageDecoder.decode must be implemented by a backend.");
+  }
+}
+
+class NativeBarcodeImageDecoder extends BarcodeImageDecoder {
+  #detector;
+
+  constructor(detector) {
+    super();
+    this.#detector = detector;
+  }
+
+  static async create() {
+    if (!("BarcodeDetector" in window)) return null;
+    try {
+      const supported = await BarcodeDetector.getSupportedFormats();
+      const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"]
+        .filter(format => supported.includes(format));
+      if (!formats.length) return null;
+      return new NativeBarcodeImageDecoder(new BarcodeDetector({ formats }));
+    } catch (error) {
+      console.warn("Native barcode detector unavailable", error);
+      return null;
+    }
+  }
+
+  async decode(image) {
+    const results = await this.#detector.detect(image);
+    return results[0]?.rawValue || null;
+  }
+}
+
+class ZXingBarcodeImageDecoder extends BarcodeImageDecoder {
+  #reader;
+
+  constructor(reader) {
+    super();
+    this.#reader = reader;
+  }
+
+  static create() {
+    const Reader = window.ZXing?.BrowserMultiFormatReader;
+    if (!Reader) return null;
+    try {
+      return new ZXingBarcodeImageDecoder(new Reader());
+    } catch (error) {
+      console.warn("ZXing image decoder unavailable", error);
+      return null;
+    }
+  }
+
+  async decode(image) {
+    const result = await this.#reader.decodeFromImageElement(image);
+    return result?.getText?.() || null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 6. UI & Application Controller
 // ---------------------------------------------------------------------------
@@ -403,14 +464,17 @@ class NutriScoreApp {
     this.history = JSON.parse(localStorage.getItem("nutri_history") || "[]");
     this.cameraStream = null;
     this.isScanning = false;
+    this.hasDetectedBarcode = false;
     this.scannerMode = 'barcode'; // 'barcode' or 'ocr'
     this.barcodeDetector = null;
+    this.imageBarcodeDecoders = [];
     this.codeReader = null;
     this.isProcessingOcr = false;
 
-    this.initBarcodeDetector();
+    this.barcodeDetectorReady = this.initBarcodeDetector();
     this.initElements();
     this.attachEvents();
+    this.setScannerMode(this.scannerMode);
     this.loadSample("oats");
     this.renderHistory();
   }
@@ -419,13 +483,16 @@ class NutriScoreApp {
     if ('BarcodeDetector' in window) {
       try {
         const formats = await BarcodeDetector.getSupportedFormats();
-        if (formats.includes('ean_13') || formats.includes('ean_8') || formats.includes('upc_a')) {
-          this.barcodeDetector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'] });
-        }
+        const supported = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
+          .filter(format => formats.includes(format));
+        if (supported.length) this.barcodeDetector = new BarcodeDetector({ formats: supported });
       } catch (e) {
         console.warn("BarcodeDetector error", e);
       }
     }
+    const nativeDecoder = await NativeBarcodeImageDecoder.create();
+    const zxingDecoder = ZXingBarcodeImageDecoder.create();
+    this.imageBarcodeDecoders = [nativeDecoder, zxingDecoder].filter(Boolean);
   }
 
   initElements() {
@@ -566,6 +633,8 @@ class NutriScoreApp {
     if (this.captureOcrBtn) {
       this.captureOcrBtn.style.display = (mode === 'ocr' && this.isScanning) ? 'inline-flex' : 'none';
     }
+    const uploadLabel = this.uploadLabelBtn?.querySelector("span");
+    if (uploadLabel) uploadLabel.textContent = mode === 'barcode' ? "Barcode Photo" : "Upload Label";
 
     if (this.isScanning) {
       if (mode === 'barcode') {
@@ -594,6 +663,7 @@ class NutriScoreApp {
 
   async startCamera() {
     try {
+      await this.barcodeDetectorReady;
       this.cameraStream = await navigator.mediaDevices.getUserMedia({
         video: { 
           facingMode: { ideal: "environment" }, 
@@ -605,6 +675,7 @@ class NutriScoreApp {
       this.video.srcObject = this.cameraStream;
       await this.video.play();
       this.isScanning = true;
+      this.hasDetectedBarcode = false;
       this.startCamBtn.style.display = "none";
       this.stopCamBtn.style.display = "inline-flex";
 
@@ -669,10 +740,13 @@ class NutriScoreApp {
   }
 
   onBarcodeDetected(rawValue) {
+    const code = String(rawValue || "").trim();
+    if (!/^\d{8,14}$/.test(code) || (this.isScanning && this.hasDetectedBarcode)) return;
+    if (this.isScanning) this.hasDetectedBarcode = true;
     playBeep(980, 0.15);
     this.stopCamera();
-    this.barcodeInput.value = rawValue;
-    this.lookupBarcode(rawValue);
+    this.barcodeInput.value = code;
+    this.lookupBarcode(code);
   }
 
   async lookupBarcode(code) {
@@ -753,11 +827,38 @@ class NutriScoreApp {
         canvas.height = img.height;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0);
-        this.runOCRFromCanvas(canvas);
+        if (this.scannerMode === 'barcode') {
+          this.decodeBarcodeImage(img).then(code => {
+            if (code) this.onBarcodeDetected(code);
+            else alert("No barcode was detected. Try a clear, well-lit photo with the full barcode in frame.");
+          }).catch(error => {
+            console.error("Barcode image scan error", error);
+            alert("Could not read this barcode image. Try another photo or use the live scanner.");
+          });
+        } else {
+          this.runOCRFromCanvas(canvas);
+        }
       };
+      img.onerror = () => alert("Could not open this image. Please choose another photo.");
       img.src = event.target.result;
     };
+    reader.onerror = () => alert("Could not read this image file.");
     reader.readAsDataURL(file);
+    // Let the same photo be selected again after a failed decode.
+    e.target.value = "";
+  }
+
+  async decodeBarcodeImage(image) {
+    await this.barcodeDetectorReady;
+    for (const decoder of this.imageBarcodeDecoders) {
+      try {
+        const code = await decoder.decode(image);
+        if (code) return code;
+      } catch (_) {
+        // A decoder throwing for an unsupported/unclear image is expected; try the next backend.
+      }
+    }
+    return null;
   }
 
   async captureAndRunOCR() {
