@@ -23,6 +23,7 @@ GRADE_LABELS = tuple("ABCDE")
 
 
 def _amount(value: Any, name: str, maximum: float = 100.0) -> float | None:
+    """Shared validation gate used by the encapsulated nutrient properties."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     if isinstance(value, bool):
@@ -40,6 +41,8 @@ def _amount(value: Any, name: str, maximum: float = 100.0) -> float | None:
     return parsed
 
 
+# PILLAR: ENCAPSULATION
+# Private slots keep raw state inside the object; properties validate every write.
 class NutritionFacts:
     """Encapsulated nutrient measurements with an explicit label basis.
 
@@ -245,6 +248,8 @@ class NutritionFacts:
         ))
 
 
+# PILLAR: ENCAPSULATION
+# Product metadata is private and assigned through validation properties.
 class FoodProduct:
     """Validated packaged-food entity; raw OCR data remains private."""
 
@@ -328,6 +333,8 @@ class FoodProduct:
 
 
 @dataclass(frozen=True, slots=True)
+# PILLAR: ENCAPSULATION
+# Frozen result plus a read-only probability mapping protects prediction state.
 class GradePrediction:
     grade: str
     confidence: float

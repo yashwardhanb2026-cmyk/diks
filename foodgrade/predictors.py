@@ -13,6 +13,8 @@ from .domain import FoodProduct, GradePrediction, GRADE_LABELS, NUTRITION_FEATUR
 from .errors import MissingProductDataError, ModelNotReadyError
 
 
+# PILLAR: INHERITANCE
+# Common model loading/readiness state is reused by the predictor hierarchy.
 class BaseComponent:
     def __init__(self, model_path: str | Path | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
@@ -38,6 +40,8 @@ class BaseComponent:
         return self._model
 
 
+# PILLAR: ABSTRACTION
+# Concrete predictors must implement both operations before they can be created.
 class BaseGradePredictor(BaseComponent, ABC):
     @abstractmethod
     def predict(self, product: FoodProduct, **options: Any) -> GradePrediction: ...
@@ -46,6 +50,8 @@ class BaseGradePredictor(BaseComponent, ABC):
     def explain(self, product: FoodProduct, prediction: GradePrediction | None = None) -> tuple[str, ...]: ...
 
 
+# PILLAR: INHERITANCE
+# Mixins provide reusable feature preparation, not standalone grade logic.
 class NumericFeatureMixin(BaseComponent):
     def numeric_row(self, product: FoodProduct) -> tuple[list[float], int]:
         values = product.nutrition.to_mapping()
@@ -92,6 +98,8 @@ def _prediction(model: Any, x: Any, method: str) -> GradePrediction:
     return GradePrediction(best, labels[best], labels, method)
 
 
+# PILLAR: POLYMORPHISM
+# This class supplies the nutrition-specific implementation of predict/explain.
 class NutritionXGBPredictor(NumericFeatureMixin, ExplainableMixin, BaseGradePredictor):
     def __init__(self, model_path: str | Path = "models/xgb_nutrition.joblib", **kwargs: Any) -> None:
         super().__init__(model_path=model_path, **kwargs)
@@ -123,6 +131,8 @@ class NutritionXGBPredictor(NumericFeatureMixin, ExplainableMixin, BaseGradePred
             return (f"Numeric explanation unavailable: {exc}",)
 
 
+# PILLAR: POLYMORPHISM
+# Same predictor contract, implemented with ingredient text features.
 class IngredientNLPPredictor(TextFeatureMixin, BaseGradePredictor):
     def __init__(self, model_path: str | Path = "models/text_model.joblib", **kwargs: Any) -> None:
         super().__init__(model_path=model_path, **kwargs)
@@ -151,6 +161,8 @@ class IngredientNLPPredictor(TextFeatureMixin, BaseGradePredictor):
             return (f"Ingredient explanation unavailable: {exc}",)
 
 
+# PILLAR: MULTIPLE INHERITANCE (DIAMOND)
+# C3 MRO combines the shared mixins and BaseGradePredictor; BaseComponent appears once.
 class HybridGradePredictor(NumericFeatureMixin, TextFeatureMixin, ExplainableMixin, BaseGradePredictor):
     def __init__(self, model_path: str | Path = "models/hybrid_model.joblib", **kwargs: Any) -> None:
         super().__init__(model_path=model_path, **kwargs)

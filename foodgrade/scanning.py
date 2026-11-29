@@ -214,6 +214,8 @@ class OCRLabelParser:
         return re.sub(r"\s+", " ", source).strip(" \t\r\n:;,-")
 
 
+# PILLAR: ABSTRACTION
+# Image and camera implementations promise the same scanner interface.
 class BaseLabelScanner(ABC):
     """Interface implemented by image and camera label scanners."""
 

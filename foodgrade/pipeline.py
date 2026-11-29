@@ -11,7 +11,11 @@ from .scanning import BaseLabelScanner
 
 
 class GradePipeline:
-    """Select an available predictor by capabilities, allowing duck-typed plugins."""
+    """Select an available predictor by capabilities, allowing duck-typed plugins.
+
+    PILLAR: POLYMORPHISM — the pipeline calls predict/explain on any compatible
+    implementation, without branching on concrete predictor classes.
+    """
     def __init__(self, *, numeric: Any = None, text: Any = None, hybrid: Any = None) -> None:
         self.numeric = numeric or NutritionXGBPredictor()
         self.text = text or IngredientNLPPredictor()

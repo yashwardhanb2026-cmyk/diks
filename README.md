@@ -19,6 +19,8 @@ produce OCR parse results, and `GradePipeline` picks a compatible trained predic
 The pipeline reports the selected model's explanation with the grade; it never invents
 a grade if the required trained artifact is missing.
 
+For a file-by-file walkthrough of each OOP pillar, start with [`OOP_GUIDE.md`](OOP_GUIDE.md).
+
 ### OOP design
 
 - **Encapsulation:** nutrient values, product metadata, raw OCR text, and prediction
