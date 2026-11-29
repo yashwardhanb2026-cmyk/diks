@@ -13,6 +13,24 @@ Everything runs **on your own device**, no internet needed after setup.
    - only ingredients available → **TF-IDF + Logistic Regression**
 4. **SHAP** shows which nutrients pushed the grade up or down.
 
+The reusable Python domain and orchestration code is in `foodgrade/`. `FoodProduct` owns
+validated product data, `NutritionFacts` keeps label basis explicit, scanner adapters
+produce OCR parse results, and `GradePipeline` picks a compatible trained predictor.
+The pipeline reports the selected model's explanation with the grade; it never invents
+a grade if the required trained artifact is missing.
+
+### OOP design
+
+- **Encapsulation:** nutrient values, product metadata, raw OCR text, and prediction
+  probabilities are validated and exposed through controlled properties or read-only views.
+- **Abstraction:** `BaseGradePredictor` and `BaseLabelScanner` define abstract contracts.
+- **Inheritance:** numeric, text, and explanation mixins share `BaseComponent`.
+- **Polymorphism:** each predictor implements `predict` and `explain`; the pipeline and
+  reporter use those interfaces by capability, so compatible custom implementations work.
+- **Diamond inheritance:** `HybridGradePredictor` combines the numeric, text, and
+  explanation mixins. Cooperative `super()` follows Python's C3 method resolution order,
+  so the shared `BaseComponent` initializer runs once.
+
 Models compared in `train.py`: TF-IDF + Logistic Regression (baseline), XGBoost (nutrition), Hybrid XGBoost (nutrition + ingredients). `distilbert.py` adds a fine-tuned DistilBERT on ingredients only.
 
 ## 📱 Android Mobile App & APK Download
@@ -36,7 +54,8 @@ Download the APK directly to your phone from **[GitHub Releases](https://github.
 | `mobile_app/` | Flutter evaluators & compact model JSON assets |
 | `export_mobile.py` | Exports calibrated compact ML models for mobile |
 | `train.py` | Loads Open Food Facts, trains and compares models |
-| `predict.py` | `predict_grade()` function that grades a product |
+| `foodgrade/` | Validated domain, OCR, predictor hierarchy, pipeline, and reporter |
+| `predict.py` | Backward-compatible `predict_grade()` function and CLI |
 | `desktop_gui.py` | Desktop GUI (photo or webcam → OCR → grade) |
 | `distilbert.py` | Fine-tunes DistilBERT on ingredient text |
 
@@ -86,8 +105,14 @@ python desktop_gui.py
 ```
 
 1. Click **Open photo** (or **Capture from webcam**, press SPACE to take the picture).
-2. Check the values the OCR found and fix any mistakes.
-3. Click **Get grade**.
+2. Confirm the label basis, enter serving size if needed, and correct OCR values.
+3. Click **Get grade**. Per-100-ml labels are not converted to mass without a beverage-specific model or density.
+
+Run the dependency-free domain, parser, pipeline, and MRO checks with:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 Test the model without the GUI:
 
@@ -119,7 +144,8 @@ Then open http://localhost:8000. It looks up the official Nutri-Score by barcode
 
 - Ingredient lists have no quantities, so the ingredients-only model is less exact (neighbouring grades like B and C get confused). The nutrition model is much more accurate.
 - Nutri-Score was designed for European diets and may grade some Indian foods (ghee, dal, paneer) unfairly.
-- Labels often list values per serving and per 100 g. OCR takes the first number it finds, so always check the values.
+- OCR can struggle with glare, tiny print, folds, curved surfaces, or multiple nutrition columns. Check parsed values and warnings before grading.
+- Grade quality depends on the dataset and trained model artifact. The current checked-out project has no `models/` artifacts; train with the documented dataset before running real inference.
 - Grades are predictions, not official Nutri-Score ratings.
 
 ## Data

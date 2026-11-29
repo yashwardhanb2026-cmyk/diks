@@ -6,18 +6,14 @@ Put this file next to train.py, predict.py and the models/ folder.
     pip install rapidocr-onnxruntime pillow opencv-python
     python app.py
 """
-import re
-import tempfile
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import cv2
 from PIL import Image, ImageTk
-from rapidocr_onnxruntime import RapidOCR
-
-from predict import predict_grade
-from train import NUM
+from foodgrade import (FoodProduct, GradePipeline, NutritionFacts, OCRLabelParser,
+                       RapidOCRLabelScanner)
 
 COLORS = {"A": "#038141", "B": "#85bb2f", "C": "#fecb02", "D": "#ee8100", "E": "#e63e11"}
 LABELS = {"energy-kcal_100g": "Energy (kcal)", "sugars_100g": "Sugar (g)",
@@ -25,82 +21,19 @@ LABELS = {"energy-kcal_100g": "Energy (kcal)", "sugars_100g": "Sugar (g)",
           "fiber_100g": "Fibre (g)", "proteins_100g": "Protein (g)"}
 
 
-# ----------------------------------------------------------------------------
-# OCR + parsing
-# ----------------------------------------------------------------------------
-_ocr = None
+NUM = ("energy-kcal_100g", "sugars_100g", "saturated-fat_100g", "salt_100g", "fiber_100g", "proteins_100g")
+SCANNER = RapidOCRLabelScanner()
+PARSER = OCRLabelParser()
 
 
 def ocr_lines(path):
-    """Run OCR and rebuild text rows (so 'Sugar' and '48 g' end up on one line)."""
-    global _ocr
-    _ocr = _ocr or RapidOCR()
-    result, _ = _ocr(path)
-    if not result:
-        return []
-    items = []
-    for box, text, _score in result:
-        ys, xs = [p[1] for p in box], [p[0] for p in box]
-        items.append({"x": min(xs), "yc": sum(ys) / 4, "h": max(ys) - min(ys), "t": text})
-    items.sort(key=lambda i: i["yc"])
-    rows, cur = [], [items[0]]
-    for it in items[1:]:
-        if abs(it["yc"] - cur[-1]["yc"]) < 0.6 * max(it["h"], cur[-1]["h"]):
-            cur.append(it)
-        else:
-            rows.append(cur)
-            cur = [it]
-    rows.append(cur)
-    return [" ".join(i["t"] for i in sorted(r, key=lambda i: i["x"])) for r in rows]
-
-
-KEYS = {"sugars_100g": r"sugar", "saturated-fat_100g": r"saturated|sat\.? ?fat",
-        "salt_100g": r"\bsalt\b", "fiber_100g": r"fib(?:re|er)", "proteins_100g": r"protein"}
-NUMBER = re.compile(r"(\d+(?:[.,]\d+)?)")
-
-
-def _num_after(line, key_re):
-    m = re.search(key_re, line, re.I)
-    if not m:
-        return None
-    nums = NUMBER.findall(line[m.end():])
-    return float(nums[0].replace(",", ".")) if nums else None
+    """Compatibility helper returning parsed scanner rows as a single text block."""
+    return SCANNER.scan_image(path).raw_text.splitlines()
 
 
 def parse_label(lines):
-    """Pull nutrition values + ingredients out of OCR text. Always double-check them."""
-    out = {}
-    for line in lines:
-        low = line.lower()
-        if "energy" in low or "calorie" in low:
-            m = re.search(r"(\d+(?:[.,]\d+)?)\s*kcal", line, re.I)
-            if m:
-                out.setdefault("energy-kcal_100g", float(m.group(1).replace(",", ".")))
-            else:
-                kj = _num_after(line, r"energy|calorie")
-                if kj and "kj" in low:
-                    out.setdefault("energy-kcal_100g", round(kj / 4.184, 1))
-                elif kj:
-                    out.setdefault("energy-kcal_100g", kj)
-        for key, rx in KEYS.items():
-            if key == "sugars_100g" and "added" in low:
-                continue
-            if key not in out:
-                v = _num_after(line, rx)
-                if v is not None:
-                    out[key] = v
-        if "salt_100g" not in out and "sodium" in low:      # sodium -> salt
-            v = _num_after(line, r"sodium")
-            if v is not None:
-                out["salt_100g"] = round(v * 2.5 / (1000 if "mg" in low else 1), 2)
-
-    full = " ".join(lines)
-    m = re.search(r"ingredients?\s*[:\-]?\s*(.+)", full, re.I)
-    ingredients = ""
-    if m:
-        ingredients = re.split(r"nutrition|nutritional|contains|allergen|may contain|"
-                               r"manufactured|best before|storage", m.group(1), flags=re.I)[0].strip()
-    return out, ingredients, "\n".join(lines)
+    parsed = PARSER.parse("\n".join(lines))
+    return parsed.nutrition.to_mapping(), parsed.ingredients, parsed.raw_text
 
 
 # ----------------------------------------------------------------------------
@@ -113,6 +46,7 @@ class App(tk.Tk):
         self.geometry("980x640")
         self.status = tk.StringVar(value="Open a photo of the nutrition label to start.")
         self.entries = {}
+        self.pipeline = GradePipeline()
         self._build()
 
     def _build(self):
@@ -128,8 +62,14 @@ class App(tk.Tk):
 
         right = ttk.Frame(self, padding=10)
         right.pack(side="left", fill="both", expand=True)
-        ttk.Label(right, text="Values per 100 g (edit if OCR got them wrong)",
+        ttk.Label(right, text="Label values (edit OCR results; confirm the basis)",
                   font=("Segoe UI", 11, "bold")).pack(anchor="w")
+        self.basis = tk.StringVar(value="per_100g")
+        ttk.Combobox(right, textvariable=self.basis, values=("per_100g", "per_serving", "per_100ml"),
+                     state="readonly", width=16).pack(anchor="w")
+        ttk.Label(right, text="Serving size in g (required for per-serving values)").pack(anchor="w")
+        self.serving_size = ttk.Entry(right, width=10)
+        self.serving_size.pack(anchor="w")
         grid = ttk.Frame(right)
         grid.pack(anchor="w", pady=6)
         for r, key in enumerate(NUM):
@@ -181,24 +121,63 @@ class App(tk.Tk):
         cap.release()
         cv2.destroyAllWindows()
         if frame is not None:
-            path = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False).name
-            cv2.imwrite(path, frame)
-            self.load_image(path)
+            self.status.set("Reading camera frame...")
+            try:
+                basis, serving_size = self.basis.get(), self._serving_size()
+            except ValueError as e:
+                messagebox.showerror("Serving size", str(e))
+                return
+            threading.Thread(target=self._frame_worker, args=(frame.copy(), basis, serving_size), daemon=True).start()
+
+    def _frame_worker(self, frame, basis, serving_size):
+        try:
+            data = SCANNER.scan_frame(frame, basis=basis, serving_size_g=serving_size)
+            self.after(0, self.fill_result, data)
+        except Exception as e:
+            self.after(0, lambda error=e: self.status.set(f"OCR failed: {error}"))
 
     def load_image(self, path):
-        img = Image.open(path)
-        img.thumbnail((360, 360))
-        self._photo = ImageTk.PhotoImage(img)
-        self.preview.configure(image=self._photo, text="")
-        self.status.set("Reading label (first run is slower)...")
-        threading.Thread(target=self._ocr_worker, args=(path,), daemon=True).start()
-
-    def _ocr_worker(self, path):
         try:
-            data = parse_label(ocr_lines(path))
-            self.after(0, self.fill, *data)
-        except Exception as e:                                  # show errors in the UI
-            self.after(0, lambda: self.status.set(f"OCR failed: {e}"))
+            img = Image.open(path)
+            img.thumbnail((360, 360))
+            self._photo = ImageTk.PhotoImage(img)
+            self.preview.configure(image=self._photo, text="")
+        except Exception as e:
+            messagebox.showerror("Image", f"Could not open this image: {e}")
+            return
+        self.status.set("Reading label (first run is slower)...")
+        try:
+            basis, serving_size = self.basis.get(), self._serving_size()
+        except ValueError as e:
+            messagebox.showerror("Serving size", str(e))
+            return
+        threading.Thread(target=self._ocr_worker, args=(path, basis, serving_size), daemon=True).start()
+
+    def _ocr_worker(self, path, basis, serving_size):
+        try:
+            data = SCANNER.scan_image(path, basis=basis, serving_size_g=serving_size)
+            self.after(0, self.fill_result, data)
+        except Exception as e:
+            self.after(0, lambda error=e: self.status.set(f"OCR failed: {error}"))
+
+    def _serving_size(self):
+        value = self.serving_size.get().strip()
+        return float(value.replace(",", ".")) if value else None
+
+    def fill_result(self, parsed):
+        values = parsed.nutrition.as_display_mapping()
+        normalized = parsed.nutrition.to_mapping() if parsed.nutrition.basis == "per_100g" else {}
+        if normalized:
+            values.update(normalized)
+        else:
+            values.update({"energy-kcal_100g": parsed.nutrition.energy_kcal,
+                           "sugars_100g": parsed.nutrition.sugars_g,
+                           "saturated-fat_100g": parsed.nutrition.saturated_fat_g,
+                           "salt_100g": parsed.nutrition.salt_g, "fiber_100g": parsed.nutrition.fiber_g,
+                           "proteins_100g": parsed.nutrition.protein_g})
+        self.fill(values, parsed.ingredients, parsed.raw_text)
+        if parsed.warnings:
+            self.status.set(" ".join(parsed.warnings))
 
     def fill(self, values, ingredients, raw):
         for key, e in self.entries.items():
@@ -223,9 +202,12 @@ class App(tk.Tk):
                     messagebox.showerror("Invalid value", f"{LABELS[key]} must be a number.")
                     return
         try:
-            res = predict_grade(nutrition=nutrition, ingredients=self.ingredients.get("1.0", "end"))
-        except ValueError as e:
-            messagebox.showinfo("Not enough data", str(e))
+            basis = self.basis.get()
+            facts = NutritionFacts.from_mapping(nutrition, basis=basis, serving_size_g=self._serving_size())
+            product = FoodProduct(nutrition=facts, ingredients=self.ingredients.get("1.0", "end"))
+            res = self.pipeline.predict(product).as_dict()
+        except Exception as e:
+            messagebox.showinfo("Unable to grade", str(e))
             return
         for g, lab in self.badges.items():
             on = g == res["grade"]
