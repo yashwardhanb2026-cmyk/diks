@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#091015">
+  <meta name="theme-color" content="#f2f4ef">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="On-Device AI Food Grade Scanner and Nutri-Score Predictor. Evaluates nutrition tables and ingredients with offline XGBoost and NLP.">
@@ -35,13 +35,13 @@
         <div class="brand-icon">A</div>
         <div class="brand-text">
           <h1>NutriScore ML</h1>
-          <span>On-Device AI Scanner</span>
+          <span>Food label scanner</span>
         </div>
       </div>
       <div class="header-actions">
         <div class="chip-status">
           <span class="status-dot"></span>
-          <span>Offline ML</span>
+          <span>On-device grading</span>
         </div>
       </div>
     </header>
@@ -86,13 +86,13 @@
               <div class="corner-bracket bottom-left"></div>
               <div class="corner-bracket bottom-right"></div>
             </div>
-            <span class="scanner-instruction-pill">Fill frame • avoid glare • flatten label</span>
+            <span class="scanner-instruction-pill">Keep the label in focus</span>
           </div>
 
           <!-- OCR Live Processing Loading Overlay -->
           <div id="ocr-loading-overlay" class="ocr-loading-overlay" style="display: none;">
             <div class="ocr-spinner"></div>
-            <span id="ocr-status-text">Scanning label with AI OCR...</span>
+            <span id="ocr-status-text">Reading nutrition label</span>
           </div>
 
           <!-- Viewfinder Action Bar -->
@@ -132,7 +132,7 @@
           </div>
           <div class="not-found-info">
             <div class="not-found-title-row">
-              <h4>Product Not Found in Database</h4>
+              <h4>Barcode not found</h4>
               <span id="not-found-code-badge" class="not-found-badge">#---</span>
             </div>
             <p>This barcode isn't in Open Food Facts yet. Scan the nutrition table or ingredients list directly with your camera to predict its grade with on-device ML!</p>
@@ -198,7 +198,7 @@
 
           <!-- ML Class Probability Distribution -->
           <div class="prob-distribution">
-            <span class="section-label" style="font-size: 10px;">XGBoost Tree Class Distribution [A–E]</span>
+            <span class="section-label" style="font-size: 10px;">Grade probabilities (A–E)</span>
             <div class="prob-bar">
               <div id="prob-a" class="prob-segment a" style="width: 82%;"></div>
               <div id="prob-b" class="prob-segment b" style="width: 12%;"></div>
@@ -243,7 +243,7 @@
 
           <!-- SHAP Drivers & Attribution -->
           <div class="drivers-card">
-            <span class="section-label">Nutritional Impact & Drivers</span>
+            <span class="section-label">What influenced this grade</span>
             <div id="drivers-list">
               <!-- populated dynamically -->
             </div>
@@ -261,8 +261,8 @@
         <div class="tuner-card">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <div>
-              <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800;">What-If Simulator</h2>
-              <p style="font-size: 12px; color: var(--c-text-2);">Drag sliders to see live grade changes via offline XGBoost</p>
+              <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800;">Adjust the nutrients</h2>
+              <p style="font-size: 12px; color: var(--c-text-2);">Change a value to see how the grade shifts</p>
             </div>
             <div id="tuner-live-grade" class="scale-item a" style="width: 44px; height: 44px; border-radius: 12px; font-size: 24px; opacity: 1;">A</div>
           </div>
@@ -321,7 +321,7 @@
         </div>
 
         <!-- Recipe Simulation Presets -->
-        <span class="section-label">Simulate Food Archetypes</span>
+        <span class="section-label">Try sample foods</span>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
           <button class="chip btn-tuner-preset" data-preset='{"energy-kcal_100g":48,"sugars_100g":1.2,"saturated-fat_100g":0.1,"salt_100g":0.05,"fiber_100g":3.2,"proteins_100g":2.5}'>
             Fresh Broccoli Bowl
@@ -345,8 +345,8 @@
       <section id="tab-nlp" class="tab-view">
         
         <div class="result-card">
-          <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin-bottom: 4px;">Ingredients NLP Evaluator</h2>
-          <p style="font-size: 13px; color: var(--c-text-2); margin-bottom: 14px;">Evaluates text using on-device TF-IDF & Logistic Regression</p>
+          <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin-bottom: 4px;">Read an ingredient list</h2>
+          <p style="font-size: 13px; color: var(--c-text-2); margin-bottom: 14px;">Paste ingredients to estimate their grade</p>
 
           <textarea id="nlp-input" class="nlp-textarea" placeholder="Paste or type ingredients list, e.g.:
 Sugar, palm oil, hazelnuts 13%, skimmed milk powder, fat-reduced cocoa, emulsifier: lecithins (soya), vanillin.">Rolled oats, almonds, chia seeds, dried cranberries, sunflower seeds.</textarea>

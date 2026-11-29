@@ -1182,7 +1182,7 @@ class NutriScoreApp {
     });
 
     if (isIngredientsOnly) {
-      document.getElementById("res-score-val").textContent = `${activeGrade} (Ingredients NLP AI Model)`;
+      document.getElementById("res-score-val").textContent = `${activeGrade} (Ingredient model)`;
     } else {
       document.getElementById("res-score-val").textContent = `${activeGrade} (FSAm-NPS Score: ${officialRes.score})`;
     }
