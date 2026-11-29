@@ -67,52 +67,7 @@ const EMBEDDED_XGB = globalThis.NUTRISCORE_XGB || {
   ]
 };
 
-const EMBEDDED_TEXT = {
-  "bias": [0.35, 0.20, 0.05, -0.20, -0.40],
-  "vocab": {
-    "oats": [2.8, 1.8, 0.4, -0.3, -0.9, -1.2],
-    "rolled oats": [3.4, 1.9, 0.3, -0.2, -0.9, -1.2],
-    "whole grain": [3.0, 1.7, 0.5, -0.2, -0.8, -1.1],
-    "water": [1.9, 1.1, 0.7, 0.1, -0.7, -1.1],
-    "almonds": [2.7, 1.5, 0.6, -0.1, -0.8, -1.1],
-    "spinach": [3.2, 1.8, 0.5, -0.2, -0.9, -1.2],
-    "chia": [3.3, 1.6, 0.5, -0.1, -0.8, -1.1],
-    "lentils": [3.1, 1.6, 0.6, -0.1, -0.8, -1.1],
-    "lentil flour": [3.2, 1.2, 0.8, 0.2, -0.8, -1.1],
-    "flaxseed": [3.3, 1.5, 0.5, -0.1, -0.7, -1.0],
 
-    "wheat flour": [2.2, 0.2, 1.4, 0.3, -0.6, -0.9],
-    "skimmed milk": [2.9, 0.5, 1.3, 0.2, -0.7, -1.0],
-    "milk": [2.1, 0.2, 1.2, 0.4, -0.5, -0.9],
-    "yeast": [2.4, 0.3, 1.3, 0.2, -0.5, -0.8],
-    "olive oil": [2.6, 0.4, 1.5, 0.3, -0.6, -1.0],
-    "sea salt": [2.5, -0.3, 0.8, 0.4, 0.2, -0.5],
-    "sunflower oil": [2.6, -0.2, 0.9, 0.7, 0.1, -0.7],
-    "potato starch": [2.8, -0.2, 0.8, 0.8, 0.2, -0.7],
-
-    "apple": [2.5, 0.6, 0.6, 1.2, -0.8, -1.0],
-    "fruit": [2.4, 0.5, 0.6, 1.3, -0.7, -1.0],
-    "cocoa": [2.7, -0.4, 0.2, 1.4, 0.3, -0.8],
-    "corn flour": [2.7, -0.1, 0.5, 1.2, 0.2, -0.8],
-    "mild sugar": [2.8, -0.6, 0.2, 1.4, 0.3, -0.8],
-    "modified starch": [2.8, -0.7, -0.1, 1.3, 0.5, 0.1],
-
-    "vegetable fat": [2.7, -1.0, -0.5, 0.2, 1.5, 0.6],
-    "butter": [2.5, -0.9, -0.3, 0.2, 1.4, 0.6],
-    "salt": [1.6, -0.8, -0.2, 0.3, 1.3, 0.5],
-    "caramel": [3.0, -1.2, -0.6, 0.1, 1.6, 0.8],
-    "dextrose": [2.9, -1.2, -0.7, 0.0, 1.5, 0.9],
-    "preservatives": [3.1, -0.8, -0.3, 0.2, 1.4, 0.4],
-
-    "sugar": [1.4, -1.5, -1.0, -0.3, 0.8, 1.9],
-    "cane sugar": [2.8, -1.5, -1.0, -0.2, 0.7, 1.8],
-    "palm oil": [2.2, -1.6, -1.1, -0.1, 0.6, 2.0],
-    "hydrogenated": [3.4, -1.8, -1.3, -0.1, 0.5, 2.2],
-    "glucose syrup": [2.6, -1.7, -1.2, -0.2, 0.7, 2.1],
-    "corn syrup": [2.7, -1.7, -1.2, -0.2, 0.7, 2.1],
-    "chocolate": [2.3, -1.3, -0.8, 0.2, 0.7, 1.7]
-  }
-};
 
 const GRADES = ["A", "B", "C", "D", "E"];
 const GRADE_COLORS = {
@@ -154,53 +109,43 @@ function evaluateXGB(obj, x) {
   return { grade: GRADES[best], index: best, probabilities: probs };
 }
 
-function evaluateText(obj, text) {
-  if (typeof obj === 'string' && text === undefined) {
-    text = obj;
-    obj = EMBEDDED_TEXT;
-  }
-  if (!obj) obj = EMBEDDED_TEXT;
-  if (!text || typeof text !== 'string') text = "";
-  const clean = text.toLowerCase();
-  const toks = clean.match(/[a-z]{2,}/g) || [];
-  const terms = [...toks];
-  for (let i = 0; i < toks.length - 1; i++) {
-    terms.push(`${toks[i]} ${toks[i + 1]}`);
-  }
-  const counts = {};
-  for (const t of terms) {
-    counts[t] = (counts[t] || 0) + 1;
-  }
-  const feats = {};
-  for (const t in counts) {
-    if (obj.vocab[t]) {
-      feats[t] = (1 + Math.log(counts[t])) * obj.vocab[t][0];
+function analyzeIngredientText(text) {
+  const source = String(text || "").replace(/^\s*ingredients?\s*[:\-]\s*/i, "").trim();
+  const items = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (char === "(" || char === "[" || char === "{") depth++;
+    else if (char === ")" || char === "]" || char === "}") depth = Math.max(0, depth - 1);
+    else if ((char === "," || char === ";") && depth === 0) {
+      const item = source.slice(start, i).trim().replace(/^[,;\s]+|[,;\s.]+$/g, "");
+      if (item) items.push(item);
+      start = i + 1;
     }
   }
-  const logits = [...obj.bias];
-  let sumSq = 0;
-  for (const t in feats) {
-    sumSq += feats[t] * feats[t];
-  }
-  const norm = Math.sqrt(sumSq);
-  if (norm > 0) {
-    for (const t in feats) {
-      const weights = obj.vocab[t].slice(1);
-      const factor = feats[t] / norm;
-      for (let c = 0; c < logits.length; c++) {
-        logits[c] += factor * weights[c];
-      }
-    }
-  }
-  const maxL = Math.max(...logits);
-  const exps = logits.map(l => Math.exp(l - maxL));
-  const sumExp = exps.reduce((a, b) => a + b, 0);
-  const probs = exps.map(e => e / sumExp);
-  let best = 0;
-  for (let i = 1; i < probs.length; i++) {
-    if (probs[i] > probs[best]) best = i;
-  }
-  return { grade: GRADES[best], index: best, probabilities: probs, termsFound: Object.keys(feats) };
+  const last = source.slice(start).trim().replace(/^[,;\s]+|[,;\s.]+$/g, "");
+  if (last) items.push(last);
+
+  const signals = [];
+  const addSignal = (label, pattern, detail) => {
+    const matches = [...source.matchAll(pattern)].map(match => match[0].trim());
+    const terms = [...new Set(matches.map(term => term.replace(/\s+/g, " ")))];
+    if (terms.length) signals.push({ label, terms, detail });
+  };
+  addSignal("Sugar source listed", /\b(?:sugar|sucrose|glucose|dextrose|fructose|maltose|invert sugar|corn syrup|glucose syrup|honey|molasses)\b/gi, "The ingredient list does not give the amount; this alone does not determine a grade.");
+  addSignal("Sweetener listed", /\b(?:aspartame|sucralose|saccharin|acesulfame(?:\s+potassium)?|stevia|cyclamate|erythritol|xylitol|sorbitol)\b/gi, "Presence is shown for review; ingredient text does not give the dose.");
+  addSignal("Whole-grain ingredient recognized", /\b(?:whole\s+grain|wholegrain|whole\s+wheat|rolled\s+oats|oats?)\b/gi, "Recognized from the label wording; no nutrition claim or grade is inferred.");
+  addSignal("Nuts, seeds, or legumes recognized", /\b(?:almonds?|cashews?|walnuts?|peanuts?|hazelnuts?|chia|flax(?:seed)?|sesame|sunflower\s+seeds?|lentils?|chickpeas?|peas?|beans?|soy(?:beans?)?)\b/gi, "Recognized from the label wording; no nutrition claim or grade is inferred.");
+  addSignal("Additive or processing term listed", /\b(?:emulsifier|preservative|colour(?:ing)?|color(?:ing)?|flavou?r(?:ing)?|stabili[sz]er|acidity regulator|anti\-?caking agent|antioxidant|raising agent)\b/gi, "This is a label term, not a toxicity or health judgment.");
+  addSignal("Additive code listed", /\b(?:INS\s*\d{3,4}[a-z]?|E\s*\d{3,4}[a-z]?)\b/gi, "The code is reported as written; its presence alone does not determine a grade.");
+
+  return {
+    grade: null,
+    items: [...new Set(items)],
+    signals,
+    message: "An ingredient list has no nutrient quantities. Use the nutrition panel for an A–E grade."
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1079,17 +1024,16 @@ class NutriScoreApp {
     // 1. Parse nutrition values with multi-line table parser
     const { nutrition, foundCount } = this.parseNutritionFromText(rawText);
 
-    // 2. Evaluate ingredients using on-device NLP model
-    const nlpRes = evaluateText(EMBEDDED_TEXT, ingredientsText || rawText);
-
-    let predictedGrade = nlpRes.grade;
-    let methodTag = "On-Device OCR • NLP Ingredients Model";
-    let probabilities = nlpRes.probabilities;
-    let confidence = Math.round(nlpRes.probabilities[nlpRes.index] * 100);
+    const ingredientReview = analyzeIngredientText(ingredientsText || rawText);
+    let predictedGrade = null;
+    let methodTag = "On-Device OCR • Ingredient review (nutrition facts needed)";
+    let probabilities = null;
+    let confidence = null;
     let analysisType = 'ingredients_only';
 
-    // If at least 2 nutrition values found from label table, run XGBoost
-    if (foundCount >= 2) {
+    // The numeric model requires at least four nutrition features. Ingredient
+    // names do not provide nutrient amounts and must never produce an A–E grade.
+    if (foundCount >= 4) {
       analysisType = 'nutrition';
       const featVec = [
         nutrition["energy-kcal_100g"],
@@ -1104,11 +1048,6 @@ class NutriScoreApp {
       probabilities = mlRes.probabilities;
       confidence = Math.round(mlRes.probabilities[mlRes.index] * 100);
       methodTag = `On-Device OCR • Nutrition Table XGBoost (${foundCount}/6 nutrients)`;
-    } else {
-      // Ingredients text analyzed (no nutrition table on this scan)
-      analysisType = 'ingredients_only';
-      const termCount = nlpRes.termsFound ? nlpRes.termsFound.length : 0;
-      methodTag = `On-Device OCR • NLP Ingredients (${termCount} keywords identified)`;
     }
 
     const currentBarcode = this.barcodeInput.value.trim();
@@ -1122,7 +1061,7 @@ class NutriScoreApp {
       analysisType: analysisType,
       probabilities: probabilities,
       confidence: confidence,
-      termsFound: nlpRes.termsFound || []
+      ingredientReview
     };
 
     // Update Tuner sliders if nutrition values were parsed
@@ -1165,11 +1104,11 @@ class NutriScoreApp {
       product.nutrition["fiber_100g"] || 0,
       product.nutrition["proteins_100g"] || 0
     ];
-    const mlRes = evaluateXGB(EMBEDDED_XGB, featVec);
+    const mlRes = isIngredientsOnly ? null : evaluateXGB(EMBEDDED_XGB, featVec);
     const officialRes = calculateOfficialNutriScore(product.nutrition);
 
-    const activeGrade = product.officialGrade || (isIngredientsOnly ? 'C' : (officialRes.grade || mlRes.grade));
-    const gradeColor = GRADE_COLORS[activeGrade];
+    const activeGrade = product.officialGrade || (isIngredientsOnly ? null : (officialRes.grade || mlRes.grade));
+    const gradeColor = activeGrade ? GRADE_COLORS[activeGrade] : "var(--c-text-3)";
 
     document.getElementById("res-title").textContent = product.name;
     document.getElementById("res-brand").textContent = `${product.brand} • ${product.barcode || ""}`;
@@ -1182,20 +1121,24 @@ class NutriScoreApp {
     });
 
     if (isIngredientsOnly) {
-      document.getElementById("res-score-val").textContent = `${activeGrade} (Ingredient model)`;
+      document.getElementById("res-score-val").textContent = "No A–E grade — nutrition facts required";
     } else {
       document.getElementById("res-score-val").textContent = `${activeGrade} (FSAm-NPS Score: ${officialRes.score})`;
     }
 
-    const probabilities = product.probabilities || mlRes.probabilities;
+    const probabilities = product.probabilities || (mlRes && mlRes.probabilities) || [];
     const gradeIdx = GRADES.indexOf(activeGrade);
-    const conf = product.confidence || Math.round((probabilities[gradeIdx >= 0 ? gradeIdx : 0] || 0.5) * 100);
-    document.getElementById("res-conf-val").textContent = `${conf}% Confidence`;
+    const conf = product.confidence || Math.round((probabilities[gradeIdx >= 0 ? gradeIdx : 0] || 0) * 100);
+    document.getElementById("res-conf-val").textContent = isIngredientsOnly
+      ? "Ingredient lists do not show nutrient quantities"
+      : `${conf}% Model confidence`;
+    const probabilityPanel = document.querySelector(".prob-distribution");
+    if (probabilityPanel) probabilityPanel.style.display = isIngredientsOnly ? "none" : "";
 
     GRADES.forEach((g, idx) => {
       const seg = document.getElementById(`prob-${g.toLowerCase()}`);
       if (seg) {
-        const pct = Math.max(2, Math.round((probabilities[idx] || 0) * 100));
+        const pct = isIngredientsOnly ? 0 : Math.max(2, Math.round((probabilities[idx] || 0) * 100));
         seg.style.width = `${pct}%`;
         seg.title = `${g}: ${pct}%`;
       }
@@ -1243,29 +1186,30 @@ class NutriScoreApp {
       document.getElementById("nut-proteins").className = "nutrient-val";
     }
 
-    this.renderDrivers(product.nutrition, activeGrade, isIngredientsOnly, product.termsFound);
+    this.renderDrivers(product.nutrition, activeGrade, isIngredientsOnly, product.ingredientReview);
     if (hasNutritionData) {
       this.syncTunerSliders(product.nutrition);
     }
-    this.saveToHistory(product, activeGrade);
+    this.saveToHistory(product, activeGrade || "N/A");
   }
 
-  renderDrivers(nut, grade, isIngredientsOnly = false, termsFound = []) {
+  renderDrivers(nut, grade, isIngredientsOnly = false, ingredientReview = null) {
     const list = document.getElementById("drivers-list");
     list.innerHTML = "";
     const drivers = [];
 
     if (isIngredientsOnly) {
-      if (termsFound && termsFound.length > 0) {
-        drivers.push({ 
-          text: `Ingredients identified: ${termsFound.slice(0, 8).join(", ")}`, 
-          pos: grade === 'A' || grade === 'B' 
+      const review = ingredientReview || analyzeIngredientText("");
+      drivers.push({ text: review.message, tone: "neutral" });
+      review.signals.forEach(signal => {
+        drivers.push({
+          text: `${signal.label}: ${signal.terms.join(", ")}. ${signal.detail}`,
+          tone: "neutral"
         });
-      }
-      drivers.push({ 
-        text: `Grade ${grade} predicted by on-device NLP model based on ingredient composition. Tap 'Tuner' to add exact nutrition facts.`, 
-        pos: grade === 'A' || grade === 'B' 
       });
+      if (!review.signals.length && review.items.length) {
+        drivers.push({ text: `Ingredients read: ${review.items.slice(0, 8).join(", ")}`, tone: "neutral" });
+      }
     } else {
       if (nut["sugars_100g"] > 15) {
         drivers.push({ text: `High Sugar (${nut["sugars_100g"]}g) heavily penalizes the score toward Grade E`, pos: false });
@@ -1296,8 +1240,13 @@ class NutriScoreApp {
 
     drivers.forEach(d => {
       const pill = document.createElement("div");
-      pill.className = `driver-pill ${d.pos ? 'pos' : 'neg'}`;
-      pill.innerHTML = `<span>${d.pos ? '▲' : '▼'}</span> <span>${d.text}</span>`;
+      pill.className = `driver-pill ${d.tone || (d.pos ? 'pos' : 'neg')}`;
+      const indicator = document.createElement("span");
+      indicator.textContent = d.tone === "neutral" ? "•" : (d.pos ? "▲" : "▼");
+      indicator.setAttribute("aria-hidden", "true");
+      const message = document.createElement("span");
+      message.textContent = d.text;
+      pill.append(indicator, message);
       list.appendChild(pill);
     });
   }
@@ -1389,33 +1338,29 @@ class NutriScoreApp {
     if (!text) return;
     playBeep(800, 0.1);
 
-    const res = evaluateText(EMBEDDED_TEXT, text);
-    const grade = res.grade;
-    const gradeColor = GRADE_COLORS[grade];
+    const review = analyzeIngredientText(text);
 
     this.nlpResultCard.style.display = "block";
-    this.nlpResultCard.style.setProperty("--product-grade-color", gradeColor);
+    this.nlpResultCard.style.setProperty("--product-grade-color", "var(--c-text-3)");
 
     const gradeEl = document.getElementById("nlp-grade-badge");
-    gradeEl.textContent = grade;
-    gradeEl.style.backgroundColor = gradeColor;
-    gradeEl.style.color = grade === 'C' ? '#000' : '#fff';
+    gradeEl.textContent = "—";
 
-    document.getElementById("nlp-conf-val").textContent = `${Math.round(res.probabilities[res.index] * 100)}% Confidence`;
+    document.getElementById("nlp-conf-val").textContent = review.message;
 
     const tagsContainer = document.getElementById("nlp-tags");
-    tagsContainer.innerHTML = "";
-    res.termsFound.forEach(term => {
+    tagsContainer.replaceChildren();
+    const addTag = text => {
       const tag = document.createElement("span");
-      const isPositive = EMBEDDED_TEXT.vocab[term][1] > 0;
-      tag.className = `ing-tag ${isPositive ? 'good' : 'bad'}`;
-      tag.textContent = `${term} (${isPositive ? '+healthy' : '-processed'})`;
+      tag.className = "ing-tag";
+      tag.textContent = text;
       tagsContainer.appendChild(tag);
-    });
+    };
+    review.signals.forEach(signal => addTag(`${signal.label}: ${signal.terms.join(", ")}`));
+    review.items.slice(0, 12).forEach(item => addTag(item));
+    if (review.items.length > 12) addTag(`+${review.items.length - 12} more ingredients`);
 
-    if (res.termsFound.length === 0) {
-      tagsContainer.innerHTML = '<span class="ing-tag">No high-weight vocabulary terms detected</span>';
-    }
+    if (!review.signals.length && !review.items.length) addTag("No readable ingredient names detected");
   }
 
   saveToHistory(product, grade) {

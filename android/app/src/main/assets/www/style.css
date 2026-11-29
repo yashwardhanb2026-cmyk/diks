@@ -872,6 +872,23 @@ body {
   border-left: 3px solid var(--c-grade-e);
 }
 
+.driver-pill.neutral {
+  border-left: 3px solid var(--c-accent);
+}
+
+.ingredient-grade-badge {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  font-size: 23px;
+  font-weight: 700;
+}
+
 /* --------------------------------------------------------------------------
    Tuner View (What-If Simulator & Nutrition Sliders)
    -------------------------------------------------------------------------- */

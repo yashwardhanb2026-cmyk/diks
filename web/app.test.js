@@ -18,7 +18,7 @@ function loadApp(extraGlobals = {}) {
   };
   context.window = { ...context.window, ...(extraGlobals.window || {}) };
   vm.createContext(context);
-  vm.runInContext(`${source}\nglobalThis.NutriScoreApp = NutriScoreApp;`, context);
+  vm.runInContext(`${source}\nglobalThis.NutriScoreApp = NutriScoreApp; globalThis.analyzeIngredientText = analyzeIngredientText;`, context);
   return context;
 }
 
@@ -66,6 +66,36 @@ test("extracts the ingredient list without nutrition and allergen text", () => {
   );
 
   assert.equal(ingredients, "Refined wheat flour, palmolein, invert sugar, emulsifier (322).");
+});
+
+test("ingredient words never produce a nutrition grade by themselves", () => {
+  const { analyzeIngredientText } = loadApp();
+  const review = analyzeIngredientText("Ingredients: Sugar");
+
+  assert.equal(review.grade, null);
+  assert.deepEqual(Array.from(review.items), ["Sugar"]);
+  assert.equal(review.signals[0].label, "Sugar source listed");
+  assert.match(review.signals[0].detail, /does not determine a grade/);
+  assert.match(review.message, /nutrition panel/);
+});
+
+test("ingredient review preserves nested commas and reports neutral label signals", () => {
+  const { analyzeIngredientText } = loadApp();
+  const review = analyzeIngredientText(
+    "Ingredients: Sugar, whole wheat flour, nuts (almonds, cashews), emulsifier (INS 322)"
+  );
+
+  assert.equal(review.grade, null);
+  assert.deepEqual(Array.from(review.items), [
+    "Sugar", "whole wheat flour", "nuts (almonds, cashews)", "emulsifier (INS 322)"
+  ]);
+  assert.deepEqual(Array.from(review.signals, signal => signal.label), [
+    "Sugar source listed",
+    "Whole-grain ingredient recognized",
+    "Nuts, seeds, or legumes recognized",
+    "Additive or processing term listed",
+    "Additive code listed"
+  ]);
 });
 
 test("live scanner uses ZXing's continuous video reader and forwards its result", () => {
