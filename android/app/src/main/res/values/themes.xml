@@ -1,7 +1,9 @@
 <resources>
     <style name="Theme.NutriScore" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="android:statusBarColor">#091015</item>
-        <item name="android:navigationBarColor">#091015</item>
-        <item name="android:windowBackground">#091015</item>
+        <item name="android:statusBarColor">#eaf4f7</item>
+        <item name="android:navigationBarColor">#eaf4f7</item>
+        <item name="android:windowBackground">#eaf4f7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

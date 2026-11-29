@@ -31,6 +31,9 @@ jobs:
       - name: Accept Android SDK Licenses
         run: yes | sdkmanager --licenses || true
 
+      - name: Install Android SDK Platform
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
       - name: Sync Web & ML Assets to Android APK Bundle
         run: |
           mkdir -p android/app/src/main/assets/www/models
@@ -83,12 +86,10 @@ jobs:
             ---
 
             ### 🚀 Features in this Release:
-            * **Offline On-Device ML**: Evaluates food grades across the entire **A to E** spectrum using embedded XGBoost decision trees and TF-IDF Natural Language Processing.
-            * **Official 2024 European Nutri-Score (FSAm-NPS)**: Full scientific calculation with exact nutrient penalty and positive protein/fiber scoring.
-            * **Live Camera Barcode Scanner**: Hardware-accelerated barcode & food label scanner with tactile audio/vibration feedback.
-            * **Interactive Nutrient Tuner (What-If Simulator)**: Dynamic sliders for Energy, Sugar, Saturated Fat, Salt, Fiber, and Protein.
-            * **Ingredients NLP Evaluator**: Automatically tags whole clean foods vs. ultra-processed markers.
-            * **100% Offline Capable**: Zero internet required after installing.
+            * **Nutrition label grading**: Uses nutrition values to calculate an A–E grade; an ingredient list alone does not produce a grade.
+            * **Ingredient review**: Reads ingredient names and reports label signals without treating one keyword as a grade.
+            * **Live barcode and label scanning**: Scans product barcodes and reads nutrition labels with the camera.
+            * **Interactive nutrient tuner**: Adjust Energy, Sugar, Saturated Fat, Salt, Fiber, and Protein values to see grade changes.
           files: |
             dist/NutriScore-v1.0.0.apk
           draft: false
