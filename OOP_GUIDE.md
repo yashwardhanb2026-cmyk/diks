@@ -80,14 +80,17 @@ invokes its shared operations. It checks model readiness through a capability an
 not need a long `isinstance` chain. `ScannerController` uses the same idea for reporters:
 any object that supplies `render(prediction)` can format the result.
 
-For a compact, runnable demonstration of this contract, see [`simple_oop.py`](simple_oop.py).
+For a compact, runnable demonstration of this contract, see [`polymorphsim.py`](polymorphsim.py).
 `SimpleNutrition`, `SimpleIngredient`, and `SimpleHybrid` override the same `grade`
 method with different example rules, and `SimplePredictor.predict` wraps each result in
 the project's `GradePrediction` type. These simple rules are teaching examples; they do
 not replace or modify the trained predictors used by the app. [`scan_simple.py`](scan_simple.py)
 shows how those examples can be called from a separate barcode/photo/webcam script.
 
-Run the rule demonstration with `python simple_oop.py`. Run the scanner example with
+The same module also demonstrates default-argument and `*args` methods (overloading-style
+use in Python) and operator methods such as `__add__` and `__gt__` on `SugarSalt`.
+
+Run the rule demonstration with `python polymorphsim.py`. Run the scanner example with
 `python scan_simple.py camera`, a barcode number, or an image path. Barcode lookup in
 that example uses the online Open Food Facts API.
 

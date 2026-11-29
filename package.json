@@ -1,6 +1,6 @@
 {
   "name": "nutriscore-ml",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "On-Device AI Food Grade Scanner and Nutri-Score Predictor",
   "private": true,
   "scripts": {

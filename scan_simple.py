@@ -1,6 +1,6 @@
-"""Scan a barcode or food label and grade it with simple_oop.py.
+"""Scan a barcode or food label and grade it with polymorphsim.py.
 
-Put this file and simple_oop.py in the project root.
+Put this file and polymorphsim.py in the project root.
 
     python scan_simple.py 3017620422003     barcode number (or USB scanner)
     python scan_simple.py photo.jpg         photo of a barcode or a label
@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 from foodgrade import FoodProduct, GradePipeline, NutritionFacts, RapidOCRLabelScanner
 from foodgrade.errors import FoodGradeError
-from simple_oop import SimpleHybrid, SimpleIngredient, SimpleNutrition
+from polymorphsim import SimpleHybrid, SimpleIngredient, SimpleNutrition
 
 API = ("https://world.openfoodfacts.org/api/v2/product/{}.json"
        "?fields=product_name,brands,nutriments,ingredients_text,ingredients_text_en")

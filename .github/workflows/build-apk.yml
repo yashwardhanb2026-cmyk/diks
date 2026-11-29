@@ -3,8 +3,6 @@ name: Build & Release Android APK
 on:
   push:
     branches: [ main ]
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -53,8 +51,8 @@ jobs:
           mkdir -p dist
           APK_FILE=$(find android/app/build/outputs/apk/ -name "*.apk" | head -n 1)
           if [ -f "$APK_FILE" ]; then
-            cp "$APK_FILE" dist/NutriScore-v1.0.0.apk
-            echo "Copied $APK_FILE to dist/NutriScore-v1.0.0.apk"
+            cp "$APK_FILE" dist/NutriScore-v1.0.1.apk
+            echo "Copied $APK_FILE to dist/NutriScore-v1.0.1.apk"
             ls -lh dist/
           else
             echo "Error: No APK file found in android/app/build/outputs/apk/"
@@ -65,12 +63,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NutriScore-APK
-          path: dist/NutriScore-v1.0.0.apk
+          path: dist/NutriScore-v1.0.1.apk
 
       - name: Generate Release Tag
         id: tag
         run: |
-          TAG="v1.0.0-build.${{ github.run_number }}"
+          TAG="v1.0.1"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
@@ -81,7 +79,7 @@ jobs:
           body: |
             # 🍏 NutriScore ML • Android Mobile App (${{ steps.tag.outputs.tag }})
 
-            Download the APK directly to your phone: **NutriScore-v1.0.0.apk** (attached below)
+            Download the APK directly to your phone: **NutriScore-v1.0.1.apk** (attached below)
 
             ---
 
@@ -91,7 +89,7 @@ jobs:
             * **Live barcode and label scanning**: Scans product barcodes and reads nutrition labels with the camera.
             * **Interactive nutrient tuner**: Adjust Energy, Sugar, Saturated Fat, Salt, Fiber, and Protein values to see grade changes.
           files: |
-            dist/NutriScore-v1.0.0.apk
+            dist/NutriScore-v1.0.1.apk
           draft: false
           prerelease: false
         env:

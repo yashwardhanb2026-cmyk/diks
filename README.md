@@ -20,7 +20,7 @@ The pipeline reports the selected model's explanation with the grade; it never i
 a grade if the required trained artifact is missing.
 
 For a file-by-file walkthrough of each OOP pillar, start with [`OOP_GUIDE.md`](OOP_GUIDE.md).
-For a short, runnable polymorphism example and a separate scanner demo, see [`simple_oop.py`](simple_oop.py) and [`scan_simple.py`](scan_simple.py). These are educational examples; the application's trained-model grading flow remains in `foodgrade/`.
+For a short, runnable polymorphism and operator-overloading example and a separate scanner demo, see [`polymorphsim.py`](polymorphsim.py) and [`scan_simple.py`](scan_simple.py). These are educational examples; the application's trained-model grading flow remains in `foodgrade/`.
 
 ### OOP design
 
@@ -39,7 +39,7 @@ Models compared in `train.py`: TF-IDF + Logistic Regression (baseline), XGBoost 
 ## 📱 Android Mobile App & APK Download
 
 Download the APK directly to your phone from **[GitHub Releases](https://github.com/yashwardhanb2026-cmyk/oop-project/releases)**:
-* **Download APK:** [`NutriScore-v1.0.0.apk`](https://github.com/yashwardhanb2026-cmyk/oop-project/releases/download/v1.0.0/NutriScore-v1.0.0.apk)
+* **Download APK v1.0.1:** [`NutriScore-v1.0.1.apk`](https://github.com/yashwardhanb2026-cmyk/oop-project/releases/download/v1.0.1/NutriScore-v1.0.1.apk)
 
 ### Mobile App Highlights
 * **100% Offline On-Device ML:** Runs calibrated XGBoost trees and TF-IDF NLP models on your phone with zero network lag.
@@ -52,14 +52,14 @@ Download the APK directly to your phone from **[GitHub Releases](https://github.
 | File / Folder | What it does |
 |---|---|
 | `android/` | Android native project (compile with Gradle into an APK) |
-| `.github/workflows/build-apk.yml` | GitHub Actions CI/CD to build & release `NutriScore-v1.0.0.apk` automatically |
+| `.github/workflows/build-apk.yml` | GitHub Actions CI/CD to build & release the versioned Android APK automatically |
 | `web/` | Standalone PWA & mobile web application |
 | `mobile_app/` | Flutter evaluators & compact model JSON assets |
 | `export_mobile.py` | Exports calibrated compact ML models for mobile |
 | `train.py` | Loads Open Food Facts plus eligible PackSense India nutrition rows, then trains and compares models |
 | `train_packsense.py` | Tunes the numeric model on PackSense India, exports it to offline scanners, and prints 10 random product checks |
 | `foodgrade/` | Validated domain, OCR, predictor hierarchy, pipeline, and reporter |
-| `simple_oop.py` | Small rule-based example showing predictor polymorphism through the existing `foodgrade` contracts |
+| `polymorphsim.py` | Small rule-based example showing predictor polymorphism and Python operator overloading |
 | `scan_simple.py` | Standalone barcode/photo/webcam demo using the example predictors |
 | `predict.py` | Backward-compatible `predict_grade()` function and CLI |
 | `desktop_gui.py` | Desktop GUI (photo or webcam → OCR → grade) |
