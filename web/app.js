@@ -439,7 +439,7 @@ class ZXingBarcodeImageDecoder extends BarcodeImageDecoder {
   }
 
   static create() {
-    const Reader = window.ZXing?.BrowserMultiFormatReader;
+    const Reader = window.ZXingBrowser?.BrowserMultiFormatReader || window.ZXing?.BrowserMultiFormatReader;
     if (!Reader) return null;
     try {
       return new ZXingBarcodeImageDecoder(new Reader());
@@ -470,6 +470,7 @@ class NutriScoreApp {
     this.imageBarcodeDecoders = [];
     this.codeReader = null;
     this.isProcessingOcr = false;
+    this.ocrWorkerPromise = null;
 
     this.barcodeDetectorReady = this.initBarcodeDetector();
     this.initElements();
@@ -664,6 +665,11 @@ class NutriScoreApp {
   async startCamera() {
     try {
       await this.barcodeDetectorReady;
+      const hasZXing = Boolean(window.ZXingBrowser?.BrowserMultiFormatReader || window.ZXing?.BrowserMultiFormatReader);
+      if (this.scannerMode === "barcode" && !this.barcodeDetector && !hasZXing) {
+        alert("Barcode scanning could not load. Check your internet connection and reload the app.");
+        return;
+      }
       this.cameraStream = await navigator.mediaDevices.getUserMedia({
         video: { 
           facingMode: { ideal: "environment" }, 
@@ -691,19 +697,26 @@ class NutriScoreApp {
   }
 
   initZxingReader() {
-    if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+    const Reader = window.ZXingBrowser?.BrowserMultiFormatReader || window.ZXing?.BrowserMultiFormatReader;
+    if (Reader) {
       if (!this.codeReader) {
-        this.codeReader = new ZXing.BrowserMultiFormatReader();
+        this.codeReader = new Reader();
       }
       try {
-        this.codeReader.decodeFromVideoElement(this.video, (result, err) => {
+        const onResult = (result) => {
           if (result && this.isScanning && this.scannerMode === 'barcode') {
             const raw = result.getText ? result.getText() : String(result);
             if (raw) {
               this.onBarcodeDetected(raw);
             }
           }
-        });
+        };
+        const decodeContinuously = this.codeReader.decodeFromVideoElementContinuously;
+        const startDecode = decodeContinuously || this.codeReader.decodeFromVideoElement;
+        const scan = startDecode.call(this.codeReader, this.video, onResult);
+        if (scan && typeof scan.catch === "function") {
+          scan.catch(error => console.warn("ZXing video scan error", error));
+        }
       } catch (e) {
         console.warn("ZXing decode error", e);
       }
@@ -772,6 +785,7 @@ class NutriScoreApp {
         const p = data.product;
         const nutrition = {
           "energy-kcal_100g": Number(p.nutriments?.["energy-kcal_100g"] || p.nutriments?.["energy-kcal"] || 0),
+          "fat_100g": p.nutriments?.["fat_100g"] == null ? null : Number(p.nutriments["fat_100g"]),
           "sugars_100g": Number(p.nutriments?.["sugars_100g"] || 0),
           "saturated-fat_100g": Number(p.nutriments?.["saturated-fat_100g"] || 0),
           "salt_100g": Number(p.nutriments?.["salt_100g"] || (p.nutriments?.["sodium_100g"] ? p.nutriments["sodium_100g"] * 2.5 : 0)),
@@ -884,25 +898,33 @@ class NutriScoreApp {
     }
 
     try {
-      let extractedText = "";
-
-      if (window.Tesseract) {
-        const worker = await Tesseract.createWorker('eng', 1, {
-          logger: (m) => {
-            if (m.status === 'recognizing text' && this.ocrStatusText) {
-              const progress = Math.round(m.progress * 100);
-              this.ocrStatusText.textContent = `Reading text with AI OCR... ${progress}%`;
-            }
-          }
-        });
-        const ret = await worker.recognize(canvas);
-        await worker.terminate();
-        extractedText = ret.data.text || "";
-      } else {
+      if (!window.Tesseract) {
         // Fallback prompt if Tesseract library is unavailable offline
-        extractedText = prompt("On-device OCR is loading. Please paste or enter the ingredients text:") || "";
+        const pastedText = prompt("OCR could not load. Paste or enter the nutrition and ingredients text:") || "";
+        this.processOCRResult(pastedText);
+        return;
       }
 
+      const worker = await this.getOCRWorker();
+      const [upscaled, enhanced] = this.createOCRVariants(canvas);
+      const candidates = [];
+      for (const candidate of [
+        { image: upscaled, pageMode: "6" },
+        { image: enhanced, pageMode: "11" }
+      ]) {
+        await worker.setParameters({
+          tessedit_pageseg_mode: candidate.pageMode,
+          preserve_interword_spaces: "1"
+        });
+        const result = await worker.recognize(candidate.image);
+        const text = result.data.text || "";
+        const parsed = this.parseNutritionFromText(text);
+        const confidence = Number(result.data.confidence) || 0;
+        const usefulWords = (text.match(/\b(?:ingredients|protein|fat|sugars?|sodium|salt|energy|carbohydrate)\b/gi) || []).length;
+        const score = parsed.foundCount * 100 + (parsed.nutrition["fat_100g"] !== null ? 25 : 0) + usefulWords * 4 + confidence;
+        candidates.push({ text, score });
+      }
+      const extractedText = candidates.sort((a, b) => b.score - a.score)[0]?.text || "";
       this.processOCRResult(extractedText);
     } catch (err) {
       console.error("OCR execution error", err);
@@ -913,11 +935,51 @@ class NutriScoreApp {
     }
   }
 
+  async getOCRWorker() {
+    if (!this.ocrWorkerPromise) {
+      this.ocrWorkerPromise = Tesseract.createWorker('eng', 1, {
+        logger: (message) => {
+          if (message.status === 'recognizing text' && this.ocrStatusText) {
+            this.ocrStatusText.textContent = `Reading label... ${Math.round(message.progress * 100)}%`;
+          }
+        }
+      });
+    }
+    try {
+      return await this.ocrWorkerPromise;
+    } catch (error) {
+      this.ocrWorkerPromise = null;
+      throw error;
+    }
+  }
+
+  createOCRVariants(sourceCanvas) {
+    const maxSide = Math.max(sourceCanvas.width, sourceCanvas.height);
+    const scale = Math.min(1.8, 2600 / maxSide);
+    const width = Math.max(1, Math.round(sourceCanvas.width * scale));
+    const height = Math.max(1, Math.round(sourceCanvas.height * scale));
+
+    const upscaled = document.createElement("canvas");
+    upscaled.width = width;
+    upscaled.height = height;
+    upscaled.getContext("2d").drawImage(sourceCanvas, 0, 0, width, height);
+
+    const enhanced = document.createElement("canvas");
+    enhanced.width = width;
+    enhanced.height = height;
+    const enhancedContext = enhanced.getContext("2d");
+    enhancedContext.filter = "grayscale(1) contrast(1.55) brightness(1.08)";
+    enhancedContext.drawImage(sourceCanvas, 0, 0, width, height);
+    enhancedContext.filter = "none";
+    return [upscaled, enhanced];
+  }
+
   parseNutritionFromText(text) {
     if (!text || typeof text !== 'string') text = "";
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const nutrition = {
       "energy-kcal_100g": 0,
+      "fat_100g": null,
       "sugars_100g": 0,
       "saturated-fat_100g": 0,
       "salt_100g": 0,
@@ -926,98 +988,78 @@ class NutriScoreApp {
     };
     let foundCount = 0;
 
-    // Helper to find numeric value on current line or up to 2 lines below (common for 2-column OCR tables)
-    const findNum = (startIdx, pattern) => {
-      for (let i = startIdx; i <= Math.min(startIdx + 2, lines.length - 1); i++) {
-        const line = lines[i];
-        let searchSlice = line;
-        if (i === startIdx) {
-          const matchPos = line.search(pattern);
-          if (matchPos !== -1) {
-            searchSlice = line.slice(matchPos);
+    const fieldBoundary = /\b(?:energy|calories?|added\s+sugars?|total\s+sugars?|sugars?|total\s+fat|fat\s+total|saturated\s+fat|sat\.?\s*fat|trans\s+fat|salt|sodium|fibre|fiber|protein|carbohydrate|cholesterol)\b/i;
+    const fields = [
+      { key: "energy-kcal_100g", label: /(?:energy|calories?|kcal|energie|brennwert)/i },
+      { key: "fat_100g", label: /(?:total\s+fat|fat\s+total|total\s+lipids?)/i },
+      { key: "sugars_100g", label: /(?:total\s+sugars?|sugars?|sucres|zucker|az[uú]cares?)/i },
+      { key: "saturated-fat_100g", label: /(?:saturated\s+fat|sat\.?\s*fat|satur[eé]es|ges[aä]ttigt|saturadas)/i },
+      { key: "salt_100g", label: /(?:salt|sel|salz|sal|sodium)/i },
+      { key: "fiber_100g", label: /(?:dietary\s+fibre|dietary\s+fiber|fibre|fiber|ballaststoffe|fibres|fibra)/i },
+      { key: "proteins_100g", label: /(?:protein|prot[eé]ines?|eiwei[sß]|prote[ií]nas?)/i }
+    ];
+
+    const readNumber = (segment) => {
+      const matches = segment.matchAll(/(\d+(?:[.,]\d+)?)\s*(kcal|kj|mg|g)?/ig);
+      for (const match of matches) {
+        const after = segment.slice(match.index + match[0].length);
+        const before = segment.slice(Math.max(0, match.index - 8), match.index);
+        if (/^\s*%/.test(after) || /\bper\s*$|\/\s*$|\bper\s+$/i.test(before)) continue;
+        const value = Number(match[1].replace(",", "."));
+        if (Number.isFinite(value)) return { value, unit: (match[2] || "").toLowerCase() };
+      }
+      return null;
+    };
+
+    const valueAfterLabel = (field) => {
+      for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+        const line = lines[lineIndex];
+        const matches = [...line.matchAll(new RegExp(field.label.source, "gi"))];
+        for (const labelMatch of matches) {
+          if (field.key === "sugars_100g" && /added\s*$/i.test(line.slice(Math.max(0, labelMatch.index - 12), labelMatch.index))) continue;
+          let segment = line.slice(labelMatch.index + labelMatch[0].length);
+          const nextField = segment.search(fieldBoundary);
+          if (nextField >= 0) segment = segment.slice(0, nextField);
+
+          let parsed = readNumber(segment);
+          if (!parsed) {
+            for (let offset = 1; offset <= 2 && lineIndex + offset < lines.length; offset++) {
+              const continuation = lines[lineIndex + offset];
+              if (fieldBoundary.test(continuation)) break;
+              parsed = readNumber(continuation);
+              if (parsed) break;
+            }
           }
-        }
-        // Match numbers like "12", "12.5", "12,5", "450" (handling commas as decimal separators)
-        const m = searchSlice.match(/(\d+(?:[.,]\d+)?)\s*(?:g|kcal|kj|mg)?/i);
-        if (m) {
-          const num = parseFloat(m[1].replace(",", "."));
-          if (!isNaN(num)) return num;
+          if (parsed) return { ...parsed, source: `${line} ${segment}` };
         }
       }
       return null;
     };
 
-    lines.forEach((line, idx) => {
-      const low = line.toLowerCase();
-
-      // Energy
-      if (!nutrition["energy-kcal_100g"] && /(?:energy|calorie|calories|kcal|energie|brennwert|valor\s*energ[eé]tico)/i.test(low)) {
-        const kcalM = line.match(/(\d+(?:[.,]\d+)?)\s*kcal/i) || (lines[idx + 1] && lines[idx + 1].match(/(\d+(?:[.,]\d+)?)\s*kcal/i));
-        if (kcalM) {
-          nutrition["energy-kcal_100g"] = parseFloat(kcalM[1].replace(",", "."));
-          foundCount++;
-        } else {
-          const val = findNum(idx, /(?:energy|calorie|energie|brennwert)/i);
-          if (val !== null && val > 0) {
-            nutrition["energy-kcal_100g"] = low.includes("kj") ? Math.round(val / 4.184) : val;
-            foundCount++;
-          }
-        }
+    for (const field of fields) {
+      const parsed = valueAfterLabel(field);
+      if (!parsed) continue;
+      let value = parsed.value;
+      if (field.key === "energy-kcal_100g") {
+        const kcal = parsed.source.match(/(\d+(?:[.,]\d+)?)\s*kcal\b/i);
+        const kj = parsed.source.match(/(\d+(?:[.,]\d+)?)\s*kj\b/i);
+        if (kcal) value = Number(kcal[1].replace(",", "."));
+        else if (parsed.unit === "kj" || kj) value = Math.round(value / 4.184);
+      } else if (field.key === "salt_100g" && /sodium/i.test(parsed.source)) {
+        const factor = parsed.unit === "mg" || /\bmg\b/i.test(parsed.source) ? 0.0025 : 2.5;
+        value = Math.round((value * factor + Number.EPSILON) * 100) / 100;
       }
-
-      // Sugars
-      if (!nutrition["sugars_100g"] && /(?:sugars?|sucre|sucres|zucker|az[uú]car|az[uú]cares|of which sugars|dont sucres)/i.test(low) && !low.includes("added")) {
-        const val = findNum(idx, /(?:sugars?|sucre|sucres|zucker|az[uú]car)/i);
-        if (val !== null) {
-          nutrition["sugars_100g"] = val;
-          foundCount++;
-        }
-      }
-
-      // Saturated Fat
-      if (!nutrition["saturated-fat_100g"] && /(?:saturat|sat\.?\s*fat|satur[eé]es|ges[aä]ttigt|saturadas)/i.test(low)) {
-        const val = findNum(idx, /(?:saturat|sat\.?\s*fat|satur[eé]es|ges[aä]ttigt|saturadas)/i);
-        if (val !== null) {
-          nutrition["saturated-fat_100g"] = val;
-          foundCount++;
-        }
-      }
-
-      // Salt / Sodium
-      if (!nutrition["salt_100g"] && /\b(?:salt|sel|salz|sal)\b/i.test(low)) {
-        const val = findNum(idx, /\b(?:salt|sel|salz|sal)\b/i);
-        if (val !== null) {
-          nutrition["salt_100g"] = val;
-          foundCount++;
-        }
-      } else if (!nutrition["salt_100g"] && /sodium/i.test(low)) {
-        const val = findNum(idx, /sodium/i);
-        if (val !== null) {
-          nutrition["salt_100g"] = parseFloat((val * (low.includes("mg") ? 0.0025 : 2.5)).toFixed(2));
-          foundCount++;
-        }
-      }
-
-      // Fiber
-      if (!nutrition["fiber_100g"] && /(?:fib(?:re|er)|ballaststoffe|fibres|fibra)/i.test(low)) {
-        const val = findNum(idx, /(?:fib(?:re|er)|ballaststoffe|fibres|fibra)/i);
-        if (val !== null) {
-          nutrition["fiber_100g"] = val;
-          foundCount++;
-        }
-      }
-
-      // Protein
-      if (!nutrition["proteins_100g"] && /(?:protein|proteins|prot[eé]ines?|eiwei[sß]|prote[ií]nas?)/i.test(low)) {
-        const val = findNum(idx, /(?:protein|prot[eé]ines?|eiwei[sß]|prote[ií]nas?)/i);
-        if (val !== null) {
-          nutrition["proteins_100g"] = val;
-          foundCount++;
-        }
-      }
-    });
+      nutrition[field.key] = value;
+      if (field.key !== "fat_100g") foundCount++;
+    }
 
     return { nutrition, foundCount };
+  }
+
+  extractIngredientsText(text) {
+    const source = typeof text === "string" ? text : "";
+    const match = source.match(/\bingredients?\s*[:\-]\s*([\s\S]*?)(?=\b(?:allergen(?:s|\s+information)?|contains|may\s+contain|nutrition\s+information)\b|$)/i);
+    return (match ? match[1] : source).replace(/\s+/g, " ").trim();
   }
 
   processOCRResult(rawText) {
@@ -1028,12 +1070,17 @@ class NutriScoreApp {
       alert("No clear text detected from label. Please ensure good lighting and text focus, or try another photo.");
       return;
     }
+    const ingredientsText = this.extractIngredientsText(rawText);
+    if (this.nlpInput) {
+      this.nlpInput.value = ingredientsText || rawText.trim();
+      this.analyzeIngredients();
+    }
 
     // 1. Parse nutrition values with multi-line table parser
     const { nutrition, foundCount } = this.parseNutritionFromText(rawText);
 
     // 2. Evaluate ingredients using on-device NLP model
-    const nlpRes = evaluateText(EMBEDDED_TEXT, rawText);
+    const nlpRes = evaluateText(EMBEDDED_TEXT, ingredientsText || rawText);
 
     let predictedGrade = nlpRes.grade;
     let methodTag = "On-Device OCR • NLP Ingredients Model";
@@ -1071,7 +1118,7 @@ class NutriScoreApp {
       barcode: currentBarcode || "OCR-SCAN",
       officialGrade: predictedGrade,
       nutrition: nutrition,
-      ingredients: rawText,
+      ingredients: ingredientsText || rawText,
       analysisType: analysisType,
       probabilities: probabilities,
       confidence: confidence,
@@ -1159,6 +1206,7 @@ class NutriScoreApp {
 
     if (hasNutritionData) {
       document.getElementById("nut-energy").textContent = `${Math.round(n["energy-kcal_100g"])} kcal`;
+      document.getElementById("nut-fat").textContent = n["fat_100g"] == null ? "—" : `${Number(n["fat_100g"]).toFixed(1)} g`;
       
       const sugarEl = document.getElementById("nut-sugars");
       sugarEl.textContent = `${n["sugars_100g"].toFixed(1)} g`;
@@ -1182,6 +1230,7 @@ class NutriScoreApp {
     } else {
       // Ingredients-only mode: show informative placeholder instead of 0
       document.getElementById("nut-energy").textContent = "— (Ingredients)";
+      document.getElementById("nut-fat").textContent = "—";
       document.getElementById("nut-sugars").textContent = "—";
       document.getElementById("nut-sugars").className = "nutrient-val";
       document.getElementById("nut-satfat").textContent = "—";

@@ -18,7 +18,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   
   <!-- External Scanning Libraries (ZXing Multi-format Barcode & Tesseract On-Device OCR) -->
-  <script src="https://unpkg.com/@zxing/library@latest/umd/index.min.js"></script>
+  <script src="https://unpkg.com/@zxing/browser@0.2.1/umd/zxing-browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- Stylesheet -->
@@ -86,7 +86,7 @@
               <div class="corner-bracket bottom-left"></div>
               <div class="corner-bracket bottom-right"></div>
             </div>
-            <span class="scanner-instruction-pill">Align ingredients or nutrition table</span>
+            <span class="scanner-instruction-pill">Fill frame • avoid glare • flatten label</span>
           </div>
 
           <!-- OCR Live Processing Loading Overlay -->
@@ -218,6 +218,10 @@
             <div class="nutrient-box">
               <div class="nutrient-title">Sugars</div>
               <div id="nut-sugars" class="nutrient-val good">1.0 g</div>
+            </div>
+            <div class="nutrient-box">
+              <div class="nutrient-title">Total Fat</div>
+              <div id="nut-fat" class="nutrient-val">—</div>
             </div>
             <div class="nutrient-box">
               <div class="nutrient-title">Saturated Fat</div>

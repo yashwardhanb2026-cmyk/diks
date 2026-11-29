@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "start": "node web/server.js",
-    "build": "node -e \"console.log('Build complete: static web assets ready in web/')\""
+    "build": "node -e \"console.log('Build complete: static web assets ready in web/')\"",
+    "test": "node --test"
   },
   "keywords": [
     "nutriscore",
