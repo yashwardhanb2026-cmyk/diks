@@ -87,6 +87,13 @@ GradePipeline selects a ready predictor and calls its common interface:
 It does not need to know the concrete class to make those calls. This lets the pipeline
 use different predictor implementations through the same interface.
 
+For a small, runnable demonstration, see simple_oop.py in the project root. The
+SimpleNutrition, SimpleIngredient, and SimpleHybrid classes override the same grade()
+operation with different example rules. Their parent adapts the result to the project's
+GradePrediction type. These rules are educational only; the production trained-model
+algorithm is unchanged. scan_simple.py demonstrates calling these examples from a
+separate barcode/photo/webcam CLI.
+
 
 DIAMOND / MULTIPLE INHERITANCE
 ------------------------------
@@ -115,3 +122,5 @@ foodgrade/domain.py      Product, nutrition, validation, prediction result
 foodgrade/predictors.py  Abstract predictor, mixins, inheritance and overrides
 foodgrade/scanning.py    Abstract scanner and OCR implementation
 foodgrade/pipeline.py    Predictor selection and end-to-end orchestration
+simple_oop.py            Small polymorphism example using the foodgrade contracts
+scan_simple.py           Standalone scanner example for the small rule predictors

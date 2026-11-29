@@ -20,6 +20,7 @@ The pipeline reports the selected model's explanation with the grade; it never i
 a grade if the required trained artifact is missing.
 
 For a file-by-file walkthrough of each OOP pillar, start with [`OOP_GUIDE.md`](OOP_GUIDE.md).
+For a short, runnable polymorphism example and a separate scanner demo, see [`simple_oop.py`](simple_oop.py) and [`scan_simple.py`](scan_simple.py). These are educational examples; the application's trained-model grading flow remains in `foodgrade/`.
 
 ### OOP design
 
@@ -58,6 +59,8 @@ Download the APK directly to your phone from **[GitHub Releases](https://github.
 | `train.py` | Loads Open Food Facts plus eligible PackSense India nutrition rows, then trains and compares models |
 | `train_packsense.py` | Tunes the numeric model on PackSense India, exports it to offline scanners, and prints 10 random product checks |
 | `foodgrade/` | Validated domain, OCR, predictor hierarchy, pipeline, and reporter |
+| `simple_oop.py` | Small rule-based example showing predictor polymorphism through the existing `foodgrade` contracts |
+| `scan_simple.py` | Standalone barcode/photo/webcam demo using the example predictors |
 | `predict.py` | Backward-compatible `predict_grade()` function and CLI |
 | `desktop_gui.py` | Desktop GUI (photo or webcam → OCR → grade) |
 | `distilbert.py` | Fine-tunes DistilBERT on ingredient text |
