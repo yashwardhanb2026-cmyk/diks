@@ -1,0 +1,117 @@
+FOUR OOP PILLARS IN THIS PROJECT
+================================
+
+This file is at the repository root so it is visible in the GitHub front page file
+list. The short excerpts below are based on the existing implementation. They explain
+the code; this file does not change application behavior.
+
+
+1) ENCAPSULATION
+----------------
+File: foodgrade/domain.py
+Class: NutritionFacts
+
+Nutrient state is stored in private, name-mangled attributes. Public properties give
+controlled access, and setters validate each value before storing it:
+
+    __slots__ = ("__energy_kcal", "__fat_g", "__sugars_g", ...)
+
+    @property
+    def sugars_g(self):
+        return self.__sugars_g
+
+    @sugars_g.setter
+    def sugars_g(self, value):
+        self.__sugars_g = _amount(value, "sugars_g")
+
+The same pattern protects product fields in FoodProduct. GradePrediction is frozen,
+and its probabilities are exposed through a read-only mapping.
+
+
+2) ABSTRACTION
+--------------
+Files: foodgrade/predictors.py and foodgrade/scanning.py
+Classes: BaseGradePredictor and BaseLabelScanner
+
+Abstract base classes define the operations concrete classes must implement:
+
+    class BaseGradePredictor(BaseComponent, ABC):
+        @abstractmethod
+        def predict(self, product, **options):
+            ...
+
+        @abstractmethod
+        def explain(self, product, prediction=None):
+            ...
+
+BaseLabelScanner similarly requires scan_image(...) and scan_frame(...). The GUI and
+controller can use these contracts without depending on a particular OCR/model class.
+
+
+3) INHERITANCE
+--------------
+File: foodgrade/predictors.py
+Classes: BaseComponent and feature mixins
+
+Shared model state and behavior live in BaseComponent. Specialized mixins inherit and
+reuse those capabilities:
+
+    class NumericFeatureMixin(BaseComponent):
+        def numeric_row(self, product):
+            ...
+
+    class TextFeatureMixin(BaseComponent):
+        def ingredient_text(self, product):
+            ...
+
+Concrete nutrition and ingredient predictors inherit the feature preparation they
+need. HybridGradePredictor inherits both feature mixins.
+
+
+4) POLYMORPHISM
+---------------
+Files: foodgrade/predictors.py and foodgrade/pipeline.py
+Classes: concrete predictors and GradePipeline
+
+Each predictor provides the same predict(...) operation with its own implementation:
+
+    NutritionXGBPredictor.predict(...)    # nutrition values
+    IngredientNLPPredictor.predict(...)   # ingredient text
+    HybridGradePredictor.predict(...)     # nutrition plus ingredient text
+
+GradePipeline selects a ready predictor and calls its common interface:
+
+    prediction = predictor.predict(product, **options)
+    reasons = predictor.explain(product, prediction)
+
+It does not need to know the concrete class to make those calls. This lets the pipeline
+use different predictor implementations through the same interface.
+
+
+DIAMOND / MULTIPLE INHERITANCE
+------------------------------
+File: foodgrade/predictors.py
+Class: HybridGradePredictor
+
+    class HybridGradePredictor(
+        NumericFeatureMixin,
+        TextFeatureMixin,
+        ExplainableMixin,
+        BaseGradePredictor,
+    ):
+        ...
+
+These inheritance paths share BaseComponent. Cooperative super() calls follow Python's
+C3 method resolution order (MRO), so the shared base is initialized once. Inspect the
+actual order with:
+
+    from foodgrade.predictors import HybridGradePredictor
+    print(HybridGradePredictor.__mro__)
+
+
+SOURCE MAP
+----------
+foodgrade/domain.py      Product, nutrition, validation, prediction result
+foodgrade/predictors.py  Abstract predictor, mixins, inheritance and overrides
+foodgrade/scanning.py    Abstract scanner and OCR implementation
+foodgrade/pipeline.py    Predictor selection and end-to-end orchestration
