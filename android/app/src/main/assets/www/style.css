@@ -5,18 +5,18 @@
 
 :root {
   /* Surface & Base */
-  --c-bg: #091015;
-  --c-surface-1: #111e26;
-  --c-surface-2: #192a34;
-  --c-surface-3: #223744;
-  --c-surface-elevated: #284151;
+  --c-bg: #eaf4f7;
+  --c-surface-1: #f8fcfd;
+  --c-surface-2: #dfedf2;
+  --c-surface-3: #c9dfe7;
+  --c-surface-elevated: #edf6f8;
 
   /* Text & Inks */
-  --c-text-1: #f2f7f9;
-  --c-text-2: #9db2be;
-  --c-text-3: #627b88;
-  --c-border: rgba(255, 255, 255, 0.08);
-  --c-border-active: rgba(255, 255, 255, 0.2);
+  --c-text-1: #112a43;
+  --c-text-2: #35566c;
+  --c-text-3: #526f80;
+  --c-border: rgba(17, 42, 67, 0.12);
+  --c-border-active: rgba(17, 42, 67, 0.24);
 
   /* Official European Nutri-Score Palette */
   --c-grade-a: #038141;
@@ -26,9 +26,11 @@
   --c-grade-e: #e63e11;
 
   /* Accent & Interactive */
-  --c-accent: #1fd286;
-  --c-accent-glow: rgba(31, 210, 134, 0.25);
-  --c-danger: #ff4d4d;
+  --c-accent: #17657d;
+  --c-accent-glow: rgba(23, 101, 125, 0.14);
+  --c-danger: #963f37;
+  --c-navy: #112a43;
+  --c-lemon: #f3d65c;
 
   /* Typography */
   --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -52,7 +54,7 @@
 
 body {
   font-family: var(--font-body);
-  background-color: #050a0d;
+  background-color: #dceaf0;
   color: var(--c-text-1);
   min-height: 100vh;
   display: flex;
@@ -94,8 +96,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(180deg, rgba(9, 16, 21, 0.95) 0%, rgba(9, 16, 21, 0.8) 100%);
-  backdrop-filter: blur(12px);
+  background: var(--c-bg);
+  backdrop-filter: none;
   border-bottom: 1px solid var(--c-border);
   z-index: 50;
   flex-shrink: 0;
@@ -111,15 +113,15 @@ body {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(135deg, var(--c-grade-a), var(--c-grade-b));
+  background: var(--c-navy);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 18px;
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(3, 129, 65, 0.35);
+  color: var(--c-lemon);
+  box-shadow: none;
 }
 
 .brand-text h1 {
@@ -162,7 +164,7 @@ body {
   height: 6px;
   border-radius: 50%;
   background-color: var(--c-accent);
-  box-shadow: 0 0 8px var(--c-accent);
+  box-shadow: none;
 }
 
 .icon-btn {
@@ -218,7 +220,7 @@ body {
   position: relative;
   width: 100%;
   height: 240px;
-  background: #000;
+  background: var(--c-navy);
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--c-border);
@@ -245,7 +247,7 @@ body {
 .scanner-reticle {
   width: 75%;
   height: 65%;
-  border: 2px dashed rgba(255, 255, 255, 0.4);
+  border: 2px dashed rgba(248, 252, 253, 0.6);
   border-radius: var(--radius-md);
   position: relative;
 }
@@ -278,8 +280,8 @@ body {
   left: 5%;
   right: 5%;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--c-accent), transparent);
-  box-shadow: 0 0 10px var(--c-accent);
+  background: var(--c-lemon);
+  box-shadow: none;
   animation: scanSweep 2s ease-in-out infinite alternate;
 }
 
@@ -300,10 +302,10 @@ body {
 }
 
 .scanner-action-btn {
-  background: rgba(17, 30, 38, 0.85);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: var(--c-text-1);
+  background: rgba(17, 42, 67, 0.92);
+  backdrop-filter: none;
+  border: 1px solid rgba(248, 252, 253, 0.3);
+  color: #f8fcfd;
   font-size: 12px;
   font-weight: 600;
   padding: 6px 14px;
@@ -316,8 +318,8 @@ body {
 }
 
 .scanner-action-btn:hover, .scanner-action-btn:active {
-  background: var(--c-accent);
-  color: #091015;
+  background: #d7eaf0;
+  color: var(--c-navy);
   transform: scale(0.96);
 }
 
@@ -353,16 +355,16 @@ body {
 .scanner-mode-tab.active {
   background: var(--c-surface-elevated);
   color: var(--c-accent);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  box-shadow: none;
 }
 
 .scanner-instruction-pill {
   position: absolute;
   top: 12px;
-  background: rgba(9, 16, 21, 0.75);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--c-text-1);
+  background: rgba(17, 42, 67, 0.9);
+  backdrop-filter: none;
+  border: 1px solid rgba(248, 252, 253, 0.2);
+  color: #f8fcfd;
   font-size: 11px;
   font-weight: 600;
   padding: 4px 12px;
@@ -374,8 +376,8 @@ body {
 .scanner-reticle.ocr-box {
   width: 86%;
   height: 72%;
-  border: 1px solid rgba(31, 210, 134, 0.4);
-  background: rgba(31, 210, 134, 0.03);
+  border: 1px solid rgba(168, 212, 226, 0.78);
+  background: rgba(168, 212, 226, 0.06);
   position: relative;
 }
 
@@ -411,8 +413,8 @@ body {
 .ocr-loading-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(9, 16, 21, 0.88);
-  backdrop-filter: blur(6px);
+  background: rgba(17, 42, 67, 0.92);
+  backdrop-filter: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -424,8 +426,8 @@ body {
 .ocr-spinner {
   width: 38px;
   height: 38px;
-  border: 3px solid rgba(31, 210, 134, 0.2);
-  border-top-color: var(--c-accent);
+  border: 3px solid rgba(168, 212, 226, 0.3);
+  border-top-color: var(--c-lemon);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -442,8 +444,8 @@ body {
 
 /* Not Found Alert Card */
 .not-found-card {
-  background: linear-gradient(145deg, #1d1810 0%, #151b1f 100%);
-  border: 1px solid rgba(254, 203, 2, 0.25);
+  background: #f7f1d6;
+  border: 1px solid rgba(17, 42, 67, 0.12);
   border-radius: var(--radius-lg);
   padding: 16px;
   margin-bottom: 16px;
@@ -456,7 +458,7 @@ body {
   width: 40px;
   height: 40px;
   border-radius: var(--radius-md);
-  background: rgba(254, 203, 2, 0.12);
+  background: var(--c-lemon);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -478,11 +480,11 @@ body {
   font-family: var(--font-display);
   font-size: 14px;
   font-weight: 700;
-  color: #fff;
+  color: var(--c-text-1);
 }
 
 .not-found-badge {
-  background: rgba(254, 203, 2, 0.15);
+  background: rgba(243, 214, 92, 0.4);
   color: var(--c-grade-c);
   font-size: 11px;
   font-family: monospace;
@@ -505,10 +507,10 @@ body {
 }
 
 .btn-primary-small {
-  background: linear-gradient(135deg, #1fd286 0%, #038141 100%);
+  background: var(--c-navy);
   border: none;
   border-radius: var(--radius-pill);
-  color: #fff;
+  color: #f8fcfd;
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 700;
@@ -517,8 +519,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: transform 0.2s, box-shadow 0.2s;
-  box-shadow: 0 4px 12px rgba(3, 129, 65, 0.35);
+  transition: background-color 0.16s ease;
+  box-shadow: none;
 }
 
 .btn-primary-small:hover, .btn-primary-small:active {
@@ -575,10 +577,10 @@ body {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #1fd286 0%, #038141 100%);
+  background: var(--c-navy);
   border: none;
   border-radius: var(--radius-md);
-  color: #fff;
+  color: #f8fcfd;
   font-family: var(--font-display);
   font-size: 14px;
   font-weight: 700;
@@ -588,8 +590,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: all 0.2s;
-  box-shadow: 0 4px 14px rgba(3, 129, 65, 0.3);
+  transition: background-color 0.16s ease;
+  box-shadow: none;
 }
 
 .btn-primary:active {
@@ -1063,8 +1065,8 @@ body {
   bottom: 0;
   left: 0;
   right: 0;
-  background: rgba(14, 23, 29, 0.92);
-  backdrop-filter: blur(16px);
+  background: var(--c-bg);
+  backdrop-filter: none;
   border-top: 1px solid var(--c-border);
   padding: 10px 14px calc(var(--safe-bottom) + 4px);
   display: flex;
@@ -1103,7 +1105,7 @@ body {
 
 .nav-tab.active {
   color: var(--c-accent);
-  background: rgba(31, 210, 134, 0.12);
+  background: #d8eaf0;
 }
 
 .nav-tab.active svg {
@@ -1113,3 +1115,19 @@ body {
 .nav-tab:active {
   transform: scale(0.93);
 }
+
+.not-found-badge { color: var(--c-navy); }
+.scanner-action-btn.capture-btn,
+#start-cam-btn {
+  background: var(--c-lemon) !important;
+  border-color: var(--c-lemon);
+  color: var(--c-navy);
+}
+.scanner-action-btn.capture-btn:hover,
+#start-cam-btn:hover { background: #e8cd4f !important; }
+.scanner-action-btn.upload-btn { border-color: rgba(248, 252, 253, 0.35); }
+#stop-cam-btn { background: #963f37 !important; border-color: #963f37; color: #fff; }
+.nutrient-val.good { color: var(--c-accent); }
+.nutrient-val.bad { color: var(--c-danger); }
+.ing-tag.good { background: #dcecf1; color: #155b72; border-color: rgba(23, 101, 125, 0.2); }
+.ing-tag.bad { background: #f3e2df; color: #8d3d35; border-color: rgba(150, 63, 55, 0.2); }
