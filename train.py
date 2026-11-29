@@ -97,6 +97,7 @@ def load_packsense_numeric_data() -> pd.DataFrame:
     columns = [
         "code", "nutrition_per", "nutrition_preparation", "nutriscore_grade",
         "energy_kcal", "sugars", "saturated_fat", "salt", "fiber", "proteins",
+        "open_error_flags",
     ]
     if not PACKSENSE_PATH.is_file():
         print(f"PackSense dataset not found at {PACKSENSE_PATH}; using Open Food Facts rows only.")
@@ -112,6 +113,7 @@ def load_packsense_numeric_data() -> pd.DataFrame:
         supplement["nutrition_per"].eq("100g")
         & supplement["nutrition_preparation"].ne("prepared")
         & supplement["nutriscore_grade"].isin(GRADES)
+        & supplement["open_error_flags"].eq(0)
     ].copy()
     supplement = supplement.rename(columns={
         "energy_kcal": "energy-kcal_100g",

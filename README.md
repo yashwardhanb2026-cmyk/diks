@@ -56,6 +56,7 @@ Download the APK directly to your phone from **[GitHub Releases](https://github.
 | `mobile_app/` | Flutter evaluators & compact model JSON assets |
 | `export_mobile.py` | Exports calibrated compact ML models for mobile |
 | `train.py` | Loads Open Food Facts plus eligible PackSense India nutrition rows, then trains and compares models |
+| `train_packsense.py` | Tunes the numeric model on PackSense India, exports it to offline scanners, and prints 10 random product checks |
 | `foodgrade/` | Validated domain, OCR, predictor hierarchy, pipeline, and reporter |
 | `predict.py` | Backward-compatible `predict_grade()` function and CLI |
 | `desktop_gui.py` | Desktop GUI (photo or webcam → OCR → grade) |
@@ -154,4 +155,4 @@ Then open http://localhost:8000. It looks up the official Nutri-Score by barcode
 
 [Open Food Facts](https://world.openfoodfacts.org/), licensed under the Open Database License (ODbL).
 
-The included [`data/packsense-india.csv`](data/packsense-india.csv) is a PackSense India snapshot derived from Open Food Facts. `train.py` adds its rows to **numeric model training only** when the row has a known A–E Nutri-Score, an explicit per-100-g basis, and at least four usable nutrient values. Per-100-ml and unspecified-basis values are excluded to avoid mixing units. The file contains no ingredient text, so it does not train the ingredient NLP or hybrid models. See [`data/README.md`](data/README.md) for attribution and coverage details.
+The included [`data/packsense-india.csv`](data/packsense-india.csv) is a PackSense India snapshot derived from Open Food Facts. `train.py` adds eligible rows to **numeric model training only**. Run `python train_packsense.py` to tune the numeric model directly on this snapshot with class-balanced weights, stratified cross-validation, a held-out evaluation set, and ten seeded random product checks. It exports the trained weights to the Python numeric model and offline web/Android scanners. Training uses only records with a known A–E Nutri-Score, no open error-level flags, explicit per-100-g basis, and at least four usable nutrient values. Per-100-ml and unspecified-basis values are excluded to avoid mixing units. The file contains no ingredient text, so it cannot train the ingredient NLP or hybrid models. See [`data/README.md`](data/README.md) for attribution and the beverage coverage limitation.

@@ -6,7 +6,7 @@ from foodgrade import (BaseGradePredictor, FoodProduct, GradePipeline, HybridGra
                        NutritionFacts, OCRLabelParser, RapidOCRLabelScanner)
 from foodgrade.errors import (AmbiguousLabelUnitsError, LabelInputError, MissingProductDataError,
                               ModelNotReadyError, OCRExtractionError, ProductValidationError)
-from foodgrade.predictors import BaseComponent
+from foodgrade.predictors import BaseComponent, IngredientNLPPredictor, NutritionXGBPredictor
 
 
 class FakePredictor:
@@ -96,7 +96,11 @@ Sodium, mg 430 4% 69"""
     def test_pipeline_missing_data_and_model_errors(self):
         pipeline = GradePipeline(numeric=FakePredictor("B"), text=FakePredictor("C"), hybrid=FakePredictor("A"))
         with self.assertRaises(MissingProductDataError): pipeline.predict()
-        missing = GradePipeline()
+        missing = GradePipeline(
+            numeric=NutritionXGBPredictor(model_path="missing-numeric-model.joblib"),
+            text=IngredientNLPPredictor(model_path="missing-text-model.joblib"),
+            hybrid=HybridGradePredictor(model_path="missing-hybrid-model.joblib"),
+        )
         with self.assertRaises(ModelNotReadyError):
             missing.predict(nutrition={"energy-kcal_100g": 50, "sugars_100g": 2,
                                        "saturated-fat_100g": 1, "salt_100g": .1})

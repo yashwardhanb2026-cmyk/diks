@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------------
 // 1. Calibrated Compact Models (Predicts Grades A through E with high fidelity)
 // ---------------------------------------------------------------------------
-const EMBEDDED_XGB = {
+const EMBEDDED_XGB = globalThis.NUTRISCORE_XGB || {
   "num_class": 5,
   "features": [
     "energy-kcal_100g",
