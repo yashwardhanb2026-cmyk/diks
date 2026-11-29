@@ -55,7 +55,7 @@ Download the APK directly to your phone from **[GitHub Releases](https://github.
 | `web/` | Standalone PWA & mobile web application |
 | `mobile_app/` | Flutter evaluators & compact model JSON assets |
 | `export_mobile.py` | Exports calibrated compact ML models for mobile |
-| `train.py` | Loads Open Food Facts, trains and compares models |
+| `train.py` | Loads Open Food Facts plus eligible PackSense India nutrition rows, then trains and compares models |
 | `foodgrade/` | Validated domain, OCR, predictor hierarchy, pipeline, and reporter |
 | `predict.py` | Backward-compatible `predict_grade()` function and CLI |
 | `desktop_gui.py` | Desktop GUI (photo or webcam → OCR → grade) |
@@ -153,3 +153,5 @@ Then open http://localhost:8000. It looks up the official Nutri-Score by barcode
 ## Data
 
 [Open Food Facts](https://world.openfoodfacts.org/), licensed under the Open Database License (ODbL).
+
+The included [`data/packsense-india.csv`](data/packsense-india.csv) is a PackSense India snapshot derived from Open Food Facts. `train.py` adds its rows to **numeric model training only** when the row has a known A–E Nutri-Score, an explicit per-100-g basis, and at least four usable nutrient values. Per-100-ml and unspecified-basis values are excluded to avoid mixing units. The file contains no ingredient text, so it does not train the ingredient NLP or hybrid models. See [`data/README.md`](data/README.md) for attribution and coverage details.

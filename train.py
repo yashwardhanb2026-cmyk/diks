@@ -29,6 +29,7 @@ from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score,
 from sklearn.model_selection import train_test_split
 
 CSV_PATH = "en.openfoodfacts.org.products.csv.gz"
+PACKSENSE_PATH = Path(__file__).resolve().parent / "data" / "packsense-india.csv"
 SAMPLE = 400_000          # max rows to use (None = everything). Lower it if RAM is tight.
 SEED = 42
 OUT = Path("models")
@@ -58,7 +59,7 @@ def load_data() -> pd.DataFrame:
     wanted = ["code", "product_name", "ingredients_text", "nutriscore_grade"] + NUM
     header = pd.read_csv(CSV_PATH, sep="\t", nrows=0).columns
     cols = [c for c in wanted if c in header]
-    df = pd.read_csv(CSV_PATH, sep="\t", usecols=cols, low_memory=False,
+    df = pd.read_csv(CSV_PATH, sep="\t", usecols=cols, dtype={"code": "string"}, low_memory=False,
                      on_bad_lines="skip")
 
     df = df[df["nutriscore_grade"].isin(GRADES)].drop_duplicates("code")
@@ -84,6 +85,56 @@ def load_data() -> pd.DataFrame:
     print(f"Rows: {len(df):,} | with nutrition: {df['has_num'].mean():.1%}")
     print(df["nutriscore_grade"].value_counts(normalize=True).sort_index().round(3).to_dict())
     return df
+
+
+def load_packsense_numeric_data() -> pd.DataFrame:
+    """Load PackSense's labeled India rows that match the model's per-100-g basis.
+
+    PackSense does not contain ingredient text. Per-100-ml and unspecified-basis
+    rows are deliberately excluded because the current numeric model is trained
+    on per-100-g features.
+    """
+    columns = [
+        "code", "nutrition_per", "nutrition_preparation", "nutriscore_grade",
+        "energy_kcal", "sugars", "saturated_fat", "salt", "fiber", "proteins",
+    ]
+    if not PACKSENSE_PATH.is_file():
+        print(f"PackSense dataset not found at {PACKSENSE_PATH}; using Open Food Facts rows only.")
+        return pd.DataFrame(columns=["code", *NUM, "y"])
+
+    supplement = pd.read_csv(
+        PACKSENSE_PATH,
+        usecols=columns,
+        dtype={"code": "string"},
+        low_memory=False,
+    )
+    supplement = supplement[
+        supplement["nutrition_per"].eq("100g")
+        & supplement["nutrition_preparation"].ne("prepared")
+        & supplement["nutriscore_grade"].isin(GRADES)
+    ].copy()
+    supplement = supplement.rename(columns={
+        "energy_kcal": "energy-kcal_100g",
+        "sugars": "sugars_100g",
+        "saturated_fat": "saturated-fat_100g",
+        "salt": "salt_100g",
+        "fiber": "fiber_100g",
+        "proteins": "proteins_100g",
+    })
+    for feature in NUM:
+        supplement[feature] = pd.to_numeric(supplement[feature], errors="coerce")
+
+    supplement.loc[~supplement["energy-kcal_100g"].between(0, 900), "energy-kcal_100g"] = np.nan
+    for feature in NUM[1:]:
+        supplement.loc[~supplement[feature].between(0, 100), feature] = np.nan
+    supplement["y"] = supplement["nutriscore_grade"].map({g: i for i, g in enumerate(GRADES)})
+    supplement = supplement[supplement[NUM].notna().sum(axis=1) >= MIN_NUM]
+    supplement = supplement.drop_duplicates("code").reset_index(drop=True)
+    print(
+        f"PackSense numeric training rows: {len(supplement):,} "
+        "(valid grade, explicit per-100-g basis, at least 4 nutrients)"
+    )
+    return supplement[["code", *NUM, "y"]]
 
 
 # ----------------------------------------------------------------------------
@@ -118,6 +169,16 @@ def main():
     te_num = test_df[test_df["has_num"]]
     tr_fit, tr_val = train_test_split(tr_num, test_size=0.1, stratify=tr_num["y"],
                                       random_state=SEED)
+    tr_fit_numeric = tr_fit
+    packsense = load_packsense_numeric_data()
+    if not packsense.empty:
+        # Avoid direct barcode overlap with the sampled ingredient-bearing split,
+        # including its held-out evaluation rows.
+        known_codes = set(df["code"].dropna().astype(str))
+        packsense = packsense[~packsense["code"].isin(known_codes)]
+        tr_fit_numeric = pd.concat([tr_fit[NUM + ["y"]], packsense[NUM + ["y"]]],
+                                   ignore_index=True)
+        print(f"Added PackSense-only rows to numeric model: {len(packsense):,}")
     results = []
 
     # --- 1) Baseline: TF-IDF + Logistic Regression (ingredients only) ---------
@@ -133,7 +194,7 @@ def main():
 
     # --- 2) XGBoost on nutrition numbers --------------------------------------
     xgb_num = xgb_model()
-    xgb_num.fit(tr_fit[NUM], tr_fit["y"], eval_set=[(tr_val[NUM], tr_val["y"])],
+    xgb_num.fit(tr_fit_numeric[NUM], tr_fit_numeric["y"], eval_set=[(tr_val[NUM], tr_val["y"])],
                 verbose=False)
     p_xgb = xgb_num.predict(te_num[NUM])
     results.append(metrics("XGBoost (nutrition)", te_num["y"], p_xgb))
