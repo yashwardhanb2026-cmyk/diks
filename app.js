@@ -341,17 +341,6 @@
     }
   }
 
-  function addResultCard(title, message, type) {
-    const card = document.createElement("section");
-    card.className = `profile-result ${type}`;
-    const heading = document.createElement("h3");
-    heading.textContent = title;
-    const body = document.createElement("p");
-    body.textContent = message;
-    card.append(heading, body);
-    $("profile-results").append(card);
-  }
-
   function addFact(grid, label, value) {
     const fact = document.createElement("div");
     fact.className = "fact";
@@ -374,29 +363,21 @@
     $("off-link").href = `https://world.openfoodfacts.org/product/${encodeURIComponent(product.code)}`;
     $("updated-at").textContent = product.last_modified_t ? `Record updated ${new Date(Number(product.last_modified_t) * 1000).toLocaleDateString()}` : "Update date not listed";
 
-    const results = $("profile-results");
-    results.replaceChildren();
     const decisions = selectedProfile.map(key => ({ key, ...(profileRule(key) ? checkProfile(product, key) : { type: "review", message: conditionMessage(product, key) }) }));
-    decisions.forEach(item => addResultCard(profileNames[item.key], item.message, item.type));
 
     const anyConflict = decisions.some(item => item.type === "conflict");
     const anyTrace = decisions.some(item => item.type === "trace");
     const anyUnknown = decisions.some(item => item.type === "unknown");
     const anyReview = decisions.some(item => item.type === "review");
+    const unsafe = anyConflict || anyTrace || anyUnknown || anyReview;
     const overall = $("overall-status");
     overall.className = "overall-status";
-    if (anyConflict) {
+    if (unsafe) {
       overall.classList.add("conflict");
-      overall.innerHTML = "<span class=\"status-indicator\">UNSAFE</span><strong>Potential profile conflict recorded</strong><p>One or more selected triggers appear in this Open Food Facts record. Avoid relying on this product as suitable. Check the current package label.</p>";
-    } else if (anyTrace || anyUnknown) {
-      overall.classList.add("review");
-      overall.innerHTML = "<span class=\"status-indicator\">CHECK FIRST</span><strong>Review required — the record is incomplete or lists possible traces</strong><p>This database result cannot establish that the product is safe. Read the package label and ask the manufacturer or your clinician if uncertain.</p>";
-    } else if (anyReview) {
-      overall.classList.add("review");
-      overall.innerHTML = "<span class=\"status-indicator\">NOT CONFIRMED</span><strong>Health-related nutrition details only</strong><p>Use these recorded values with your personal care plan. This app cannot decide whether the product is medically safe for you.</p>";
+      overall.innerHTML = "<span class=\"status-indicator\">UNSAFE</span>";
     } else {
       overall.classList.add("no-match");
-      overall.innerHTML = "<span class=\"status-indicator\">SAFE</span><strong>No selected trigger was found in the available record</strong><p>This is not a safety guarantee. Open Food Facts entries can be incomplete or out of date; check the package.</p>";
+      overall.innerHTML = "<span class=\"status-indicator\">SAFE</span>";
     }
 
     const facts = $("product-facts");
