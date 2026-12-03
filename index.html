@@ -1,21 +1,125 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="refresh" content="0; url=/web/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NutriScore ML • Food Grade Scanner</title>
-  <script>
-    if (window.location.pathname === '/' || window.location.pathname === '/index.html') {
-      window.location.replace('/web/' + window.location.search + window.location.hash);
-    }
-  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eaf4f7">
+  <meta name="description" content="Check Open Food Facts product records against your food allergy or nutrition profile.">
+  <title>FoodGrade Care | Open Food Facts Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@zxing/browser@0.2.1/umd/zxing-browser.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="health.css">
 </head>
-<body style="background:#091015;color:#e8f1f5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-  <div style="text-align:center;">
-    <h2>NutriScore ML</h2>
-    <p>Loading application...</p>
-    <p><a href="/web/" style="color:#00e575;text-decoration:none;">Click here if you are not redirected automatically</a></p>
-  </div>
+<body>
+<div class="app-viewport">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon">F</div>
+      <div class="brand-text"><h1>FoodGrade Care</h1><span>Product label checker</span></div>
+    </div>
+    <div class="header-actions"><div class="chip-status"><span class="status-dot"></span><span>Open Food Facts</span></div></div>
+  </header>
+
+  <main class="app-content">
+    <section id="profile-view" class="tab-view active" aria-labelledby="profile-title">
+      <div class="profile-intro">
+        <span class="eyebrow">PERSONAL FOOD CHECK</span>
+        <h2 id="profile-title">What should we check for?</h2>
+        <p>Choose any allergies, intolerances, or health conditions you want this scanner to check against the product record.</p>
+      </div>
+      <form id="profile-form">
+        <fieldset class="profile-group">
+          <legend>Allergies and ingredients to avoid</legend>
+          <p class="group-note">Select all that apply. These checks look for recorded allergens, traces, and ingredient text.</p>
+          <div class="profile-grid">
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:milk"><span>Milk</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:egg"><span>Egg</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:peanuts"><span>Peanuts</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:tree-nuts"><span>Tree nuts</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:fish"><span>Fish</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:crustaceans"><span>Crustacean shellfish</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:wheat"><span>Wheat / gluten</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:soy"><span>Soy</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:sesame"><span>Sesame</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:mustard"><span>Mustard</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:celery"><span>Celery</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="allergy:molluscs"><span>Molluscs</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="profile-group">
+          <legend>Intolerance or health condition</legend>
+          <p class="group-note">For conditions, the app shows related Open Food Facts fields. It does not decide whether a food is medically safe for you.</p>
+          <div class="profile-grid">
+            <label class="profile-option"><input type="checkbox" name="profile" value="condition:celiac"><span>Coeliac disease</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="condition:lactose"><span>Lactose intolerance</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="condition:diabetes"><span>Diabetes (sugars / carbs)</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="condition:hypertension"><span>High blood pressure (salt)</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="condition:kidney"><span>Kidney condition</span></label>
+            <label class="profile-option"><input type="checkbox" name="profile" value="condition:other"><span>Other condition</span></label>
+          </div>
+        </fieldset>
+        <p id="profile-error" class="form-error" role="alert" hidden>Choose at least one item to continue.</p>
+        <button class="btn-primary profile-continue" type="submit">Continue to scanner <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="safety-note"><strong>Important:</strong> Open Food Facts is community-contributed and product records can be incomplete or out of date. This page cannot confirm that a food is safe. Always check the current package label and contact the manufacturer when needed.</div>
+    </section>
+
+    <section id="tab-scan" class="tab-view" aria-labelledby="scan-title">
+      <div class="scan-heading">
+        <div><span class="eyebrow">YOUR PROFILE IS ACTIVE</span><h2 id="scan-title">Scan a food product</h2></div>
+        <button id="edit-profile-top" class="btn-ghost-small" type="button">Edit profile</button>
+      </div>
+      <div id="profile-summary" class="profile-summary" aria-live="polite"></div>
+      <div class="scanner-mode-bar">
+        <button class="scanner-mode-tab active" type="button" aria-current="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+          <span>Barcode Scanner</span>
+        </button>
+      </div>
+      <div class="scanner-container">
+        <video id="camera-video" playsinline muted></video>
+        <div id="reticle-barcode" class="scanner-overlay"><div class="scanner-reticle"><div class="laser-line"></div></div><span class="scanner-instruction-pill">Point at the product barcode</span></div>
+        <div class="scanner-controls">
+          <button id="start-cam-btn" class="scanner-action-btn" type="button"><span>Start Camera</span></button>
+          <button id="upload-barcode-btn" class="scanner-action-btn upload-btn" type="button"><span>Upload Barcode Photo</span></button>
+          <input id="barcode-file-input" type="file" accept="image/*" capture="environment" hidden>
+          <button id="stop-cam-btn" class="scanner-action-btn" type="button" style="display:none"><span>Stop</span></button>
+        </div>
+      </div>
+      <div id="scan-status" class="scan-status" role="status" aria-live="polite">Scan a barcode or enter its number below. Product information comes from Open Food Facts.</div>
+      <form id="barcode-form" class="search-box">
+        <input id="barcode-input" class="input-field" inputmode="numeric" autocomplete="off" placeholder="Enter product barcode" aria-label="Product barcode">
+        <button id="lookup-btn" class="btn-primary" type="submit">Lookup</button>
+      </form>
+      <div class="data-source-note"><span class="section-label">HOW THIS CHECK WORKS</span><p>Your profile stays in this page and only the barcode is looked up. Barcode reading only identifies the product. The result uses the Open Food Facts record for its listed ingredients, allergens, traces, and nutrition. Ingredient matching uses recorded allergen tags and common English terms, so translated or incomplete entries may be missed. No food-grade ML model or sample-product cache is used here.</p></div>
+
+      <article id="result-card" class="result-card health-result" hidden aria-live="polite">
+        <div class="product-meta">
+          <div class="product-info"><span class="eyebrow">OPEN FOOD FACTS PRODUCT</span><h2 id="res-title">Product</h2><p id="res-brand"></p></div>
+          <img id="res-image" class="product-thumb" alt="" hidden>
+        </div>
+        <div id="overall-status" class="overall-status"></div>
+        <div id="profile-results" class="profile-results"></div>
+        <div id="product-facts" class="product-facts"></div>
+        <div class="result-footer"><span id="updated-at"></span><a id="off-link" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">View Open Food Facts record ↗</a></div>
+      </article>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <button class="nav-tab active" data-view="profile-view" type="button" aria-label="Health profile">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4.2 3.3-7 8-7s8 2.8 8 7"></path></svg><span>Profile</span>
+    </button>
+    <button class="nav-tab" data-view="tab-scan" type="button" aria-label="Scanner" disabled>
+      <svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg><span>Scan</span>
+    </button>
+  </nav>
+</div>
+<script src="app.js"></script>
 </body>
 </html>
+
