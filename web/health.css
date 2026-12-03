@@ -1,0 +1,67 @@
+/* Health-profile and result components. The scanner base styles are reused from FoodGrade. */
+.profile-intro { margin: 8px 0 18px; }
+.eyebrow { display:block; color:var(--c-accent); font-size:10px; font-weight:700; letter-spacing:.09em; margin-bottom:6px; }
+.profile-intro h2,.scan-heading h2 { font-family:var(--font-display); font-size:22px; line-height:1.2; color:var(--c-text-1); margin-bottom:7px; }
+.profile-intro p { color:var(--c-text-2); font-size:13px; line-height:1.55; }
+.profile-group { border:1px solid var(--c-border); border-radius:var(--radius-md); background:var(--c-surface-1); padding:15px; margin:14px 0; }
+.profile-group legend { padding:0 6px; font-family:var(--font-display); font-size:14px; font-weight:700; color:var(--c-text-1); }
+.group-note { color:var(--c-text-3); font-size:11px; line-height:1.45; margin:0 0 11px; }
+.profile-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.profile-option { display:flex; align-items:center; gap:8px; min-height:39px; border:1px solid var(--c-border); border-radius:8px; padding:7px 9px; background:#fff; color:var(--c-text-2); font-size:11px; font-weight:600; cursor:pointer; }
+.profile-option:has(input:checked) { border-color:var(--c-accent); background:var(--c-accent-glow); color:var(--c-navy); }
+.profile-option input { accent-color:var(--c-accent); width:15px; height:15px; flex:none; }
+.profile-continue { width:100%; min-height:46px; margin:4px 0 12px; }
+.form-error { color:var(--c-danger); font-size:12px; margin-bottom:10px; }
+.safety-note,.data-source-note { border-left:3px solid #d6ae36; background:#fff9e7; padding:11px 12px; border-radius:5px; color:#655521; font-size:11px; line-height:1.5; margin:12px 0; }
+.scan-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:4px 0 10px; }
+.scan-heading h2 { margin:0; font-size:20px; }
+.profile-summary { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; }
+.profile-pill { border:1px solid var(--c-border); border-radius:var(--radius-pill); background:var(--c-surface-2); color:var(--c-text-2); padding:5px 9px; font-size:10px; font-weight:600; }
+.scanner-container { margin-bottom:10px; }
+.scan-status { padding:9px 11px; border-radius:7px; background:var(--c-surface-2); color:var(--c-text-2); font-size:11px; line-height:1.45; margin:0 0 11px; }
+.scan-status.error { background:#fff0ed; color:#8b3029; }
+.data-source-note { background:var(--c-surface-1); border-color:var(--c-accent); color:var(--c-text-2); margin-top:18px; }
+.data-source-note .section-label { display:block; margin-bottom:3px; }
+.data-source-note p { font-size:11px; line-height:1.5; }
+.health-result { margin:14px 0 18px; }
+.health-result[hidden] { display:none; }
+.health-result .product-meta { align-items:center; }
+.product-thumb { width:56px; height:56px; object-fit:contain; border-radius:8px; background:#fff; border:1px solid var(--c-border); }
+.overall-status { border-radius:9px; padding:13px; margin:12px 0; border:1px solid var(--c-border); background:var(--c-surface-2); }
+.overall-status strong { display:block; font-size:14px; margin-bottom:4px; }
+.overall-status p { font-size:11px; line-height:1.5; color:var(--c-text-2); }
+.overall-status.conflict { background:#fff1ed; border-color:#e6b6a9; color:#8e342a; }
+.overall-status.review { background:#fff9e7; border-color:#e6d69e; color:#6f5d1c; }
+.overall-status.no-match { background:#edf7ef; border-color:#bdd7c1; color:#2d633b; }
+.profile-results { display:grid; gap:8px; margin:12px 0; }
+.profile-result { padding:11px 12px; border:1px solid var(--c-border); border-radius:8px; background:#fff; }
+.profile-result h3 { font-size:12px; margin-bottom:4px; }
+.profile-result p { color:var(--c-text-2); font-size:11px; line-height:1.45; }
+.profile-result.conflict { border-left:3px solid #c44938; }
+.profile-result.trace { border-left:3px solid #d0a525; }
+.profile-result.review { border-left:3px solid #d0a525; }
+.profile-result.clear { border-left:3px solid #498c59; }
+.profile-result.unknown { border-left:3px solid #8999a0; }
+.product-facts { margin-top:14px; border-top:1px solid var(--c-border); padding-top:12px; }
+.product-facts h3 { font-family:var(--font-display); font-size:13px; margin:0 0 8px; }
+.fact-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.fact { padding:9px; border-radius:7px; background:var(--c-surface-2); }
+.fact span { display:block; font-size:10px; color:var(--c-text-3); margin-bottom:3px; }
+.fact strong { font-size:12px; color:var(--c-text-1); }
+.raw-facts { margin-top:10px; font-size:10px; color:var(--c-text-3); line-height:1.5; overflow-wrap:anywhere; }
+.result-footer { display:flex; justify-content:space-between; gap:8px; align-items:center; margin-top:14px; padding-top:10px; border-top:1px solid var(--c-border); font-size:10px; color:var(--c-text-3); }
+.result-footer a { color:var(--c-accent); font-weight:600; text-decoration:none; }
+.result-footer a:hover { text-decoration:underline; }
+.bottom-nav .nav-tab { cursor:pointer; }
+.bottom-nav .nav-tab:disabled { opacity:.45; cursor:not-allowed; }
+@media (min-width:900px) {
+  .app-viewport { grid-template-columns:214px minmax(0,1fr); grid-template-rows:70px minmax(0,1fr); }
+  .app-header { grid-column:1/-1; grid-row:1; padding:0 26px; }
+  .app-content { grid-column:2; grid-row:2; padding:26px 30px 32px; }
+  .bottom-nav { grid-column:1; grid-row:2; position:relative; flex-direction:column; justify-content:flex-start; align-items:stretch; padding:24px 12px; border-top:0; border-right:1px solid var(--c-border); }
+  #tab-scan.active { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); grid-template-rows:auto auto auto auto auto auto; align-content:start; align-items:start; column-gap:24px; row-gap:12px; }
+  #tab-scan > .scan-heading, #tab-scan > .profile-summary, #tab-scan > .scanner-mode-bar, #tab-scan > .scanner-container, #tab-scan > .scan-status, #tab-scan > .search-box, #tab-scan > .data-source-note { grid-column:1; }
+  #tab-scan > .health-result { grid-column:2; grid-row:1 / span 7; align-self:start; width:100%; }
+  .scanner-container { height:270px; }
+}
+@media (max-width:380px) { .profile-grid { grid-template-columns:1fr; } .profile-group { padding:12px; } .result-footer { flex-direction:column; align-items:flex-start; } }
