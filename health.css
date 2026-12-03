@@ -28,11 +28,15 @@
 .health-result .product-meta { align-items:center; }
 .product-thumb { width:56px; height:56px; object-fit:contain; border-radius:8px; background:#fff; border:1px solid var(--c-border); }
 .overall-status { border-radius:9px; padding:13px; margin:12px 0; border:1px solid var(--c-border); background:var(--c-surface-2); }
+.overall-status .status-indicator { display:block; margin:0 0 10px; padding:13px 10px; border:1px solid currentColor; border-radius:8px; text-align:center; font-family:var(--font-display); font-size:clamp(23px, 7vw, 32px); font-weight:800; line-height:1.1; letter-spacing:.035em; }
 .overall-status strong { display:block; font-size:14px; margin-bottom:4px; }
 .overall-status p { font-size:11px; line-height:1.5; color:var(--c-text-2); }
 .overall-status.conflict { background:#fff1ed; border-color:#e6b6a9; color:#8e342a; }
+.overall-status.conflict .status-indicator { background:#c8372b; color:#fff; border-color:#aa2b21; }
 .overall-status.review { background:#fff9e7; border-color:#e6d69e; color:#6f5d1c; }
+.overall-status.review .status-indicator { background:#ffefb8; color:#604700; border-color:#e0c76f; }
 .overall-status.no-match { background:#edf7ef; border-color:#bdd7c1; color:#2d633b; }
+.overall-status.no-match .status-indicator { background:#2f8b48; color:#fff; border-color:#256f39; }
 .profile-results { display:grid; gap:8px; margin:12px 0; }
 .profile-result { padding:11px 12px; border:1px solid var(--c-border); border-radius:8px; background:#fff; }
 .profile-result h3 { font-size:12px; margin-bottom:4px; }

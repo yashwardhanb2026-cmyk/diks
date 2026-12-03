@@ -387,16 +387,16 @@
     overall.className = "overall-status";
     if (anyConflict) {
       overall.classList.add("conflict");
-      overall.innerHTML = "<strong>Potential profile conflict recorded</strong><p>One or more selected triggers appear in this Open Food Facts record. Avoid relying on this product as suitable. Check the current package label.</p>";
+      overall.innerHTML = "<span class=\"status-indicator\">NOT SAFE</span><strong>Potential profile conflict recorded</strong><p>One or more selected triggers appear in this Open Food Facts record. Avoid relying on this product as suitable. Check the current package label.</p>";
     } else if (anyTrace || anyUnknown) {
       overall.classList.add("review");
-      overall.innerHTML = "<strong>Review required — the record is incomplete or lists possible traces</strong><p>This database result cannot establish that the product is safe. Read the package label and ask the manufacturer or your clinician if uncertain.</p>";
+      overall.innerHTML = "<span class=\"status-indicator\">CHECK FIRST</span><strong>Review required — the record is incomplete or lists possible traces</strong><p>This database result cannot establish that the product is safe. Read the package label and ask the manufacturer or your clinician if uncertain.</p>";
     } else if (anyReview) {
       overall.classList.add("review");
-      overall.innerHTML = "<strong>Health-related nutrition details only</strong><p>Use these recorded values with your personal care plan. This app cannot decide whether the product is medically safe for you.</p>";
+      overall.innerHTML = "<span class=\"status-indicator\">NOT CONFIRMED</span><strong>Health-related nutrition details only</strong><p>Use these recorded values with your personal care plan. This app cannot decide whether the product is medically safe for you.</p>";
     } else {
-      overall.classList.add("review");
-      overall.innerHTML = "<strong>No selected trigger was found in the available record</strong><p>This does not confirm absence or mean the product is safe for you. Open Food Facts entries can be incomplete or out of date; check the package.</p>";
+      overall.classList.add("no-match");
+      overall.innerHTML = "<span class=\"status-indicator\">NO MATCH FOUND</span><strong>No selected trigger was found in the available record</strong><p>This is not a safety guarantee. Open Food Facts entries can be incomplete or out of date; check the package.</p>";
     }
 
     const facts = $("product-facts");
