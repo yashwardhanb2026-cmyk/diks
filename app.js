@@ -24,7 +24,11 @@
     "condition:celiac": "Coeliac disease",
     "condition:lactose": "Lactose intolerance",
     "condition:diabetes": "Diabetes",
+    "condition:prediabetes": "Prediabetes",
+    "condition:triglycerides": "High triglycerides",
     "condition:hypertension": "High blood pressure",
+    "condition:heart": "Heart condition",
+    "condition:cholesterol": "High cholesterol",
     "condition:kidney": "Kidney condition",
     "condition:other": "Other condition"
   };
@@ -304,41 +308,57 @@
     const tagHit = rule.tags.some(tag => wordMatch(tagsText, tag) || tagsText.includes(`en:${tag}`));
     const ingredientHit = rule.terms.some(term => wordMatch(ingredients, term));
     const traceHit = rule.tags.some(tag => wordMatch(traceText, tag) || traceText.includes(`en:${tag}`)) || rule.terms.some(term => wordMatch(traceText, term));
-    if (key === "condition:lactose" && (tagHit || ingredientHit)) return { type: "review", message: `Milk or lactose-related information appears in the record. Recorded lactose per 100 g: ${nutrient(product, "lactose")}. The amount and your personal tolerance matter; review the package and your clinician's guidance.` };
-    if (key === "condition:lactose" && traceHit) return { type: "trace", message: "Open Food Facts records possible milk traces. The record does not establish the lactose amount or your personal tolerance; check the package and follow your clinician's guidance." };
-    if (tagHit || ingredientHit) return { type: "conflict", message: `A matching allergen or ingredient is recorded for ${profileNames[key]}. Do not rely on this product as suitable for that profile.` };
-    if (traceHit) return { type: "trace", message: `Open Food Facts records a possible trace of a matching allergen for ${profileNames[key]}. Check the current package and get professional allergy guidance.` };
-    const hasRelevantData = Boolean(product.ingredients_text || product.ingredients_text_en || product.ingredients_text_with_allergens || product.allergens || product.allergens_tags?.length || product.traces || product.traces_tags?.length);
-    if (!hasRelevantData) return { type: "unknown", message: `The product record lacks ingredient or allergen details needed to check ${profileNames[key]}.` };
-    if (key === "condition:lactose") return { type: "review", message: `No milk or lactose indicator was found in the available fields. Recorded lactose per 100 g: ${nutrient(product, "lactose")}. This is not confirmation that the product is suitable for you.` };
-    return { type: "clear", message: `No matching trigger is recorded in the available product fields for ${profileNames[key]}. Missing or outdated label data can still hide a risk; this is not a safety clearance.` };
+    if (key === "condition:lactose") {
+      const amount = product.nutriments?.lactose_100g;
+      const amountIsListed = amount !== null && amount !== undefined && amount !== "" && Number.isFinite(Number(amount));
+      if (traceHit) return { type: "trace", message: "Possible milk traces are listed; check the package." };
+      if (tagHit || ingredientHit) return { type: "conflict", message: `Milk or a milk ingredient is listed; lactose is ${nutrient(product, "lactose")} per 100 g.` };
+      if (!hasIngredientData(product)) return { type: "unknown", message: "Ingredient and allergen details are missing." };
+      if (amountIsListed && Number(amount) === 0) return { type: "clear", message: "No milk trigger was found and listed lactose is 0 g per 100 g." };
+      return { type: "unknown", message: `Lactose amount is ${nutrient(product, "lactose")} per 100 g, so this record cannot verify it.` };
+    }
+    if (tagHit || ingredientHit) return { type: "conflict", message: `${profileNames[key]} trigger appears in the recorded ingredients or allergens.` };
+    if (traceHit) return { type: "trace", message: `Possible ${profileNames[key]} trigger is listed under traces.` };
+    if (!hasIngredientData(product)) return { type: "unknown", message: "Ingredient and allergen details are missing." };
+    return { type: "clear", message: `No ${profileNames[key]} trigger appears in the listed ingredients or allergens.` };
+  }
+
+  function hasIngredientData(product) {
+    return Boolean(product.ingredients_text || product.ingredients_text_en || product.ingredients_text_with_allergens || product.allergens || product.allergens_from_ingredients || product.allergens_tags?.length || product.traces || product.traces_tags?.length);
   }
 
   function nutrient(product, name) {
     const n = product.nutriments || {};
     const value = n[`${name}_100g`];
     if (value === null || value === undefined || value === "") return "Not listed";
-    return Number.isFinite(Number(value)) && value !== "" ? `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} g / 100 g` : "Not listed";
+    const unit = name === "energy-kcal" ? "kcal" : name === "cholesterol" ? "mg" : "g";
+    return Number.isFinite(Number(value)) ? `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${unit} / 100 g` : "Not listed";
   }
 
   function nutrientLevel(product, name) {
     return product.nutrient_levels?.[name] || "Not listed by Open Food Facts";
   }
 
-  function conditionMessage(product, key) {
-    switch (key) {
-      case "condition:diabetes":
-        return `Open Food Facts nutrition values per 100 g — sugars: ${nutrient(product, "sugars")}; carbohydrates: ${nutrient(product, "carbohydrates")}. Its recorded sugar level is ${nutrientLevel(product, "sugars")}. These values do not determine a safe portion or treatment plan.`;
-      case "condition:hypertension":
-        return `Open Food Facts nutrition values per 100 g — salt: ${nutrient(product, "salt")}; sodium: ${nutrient(product, "sodium")}. Its recorded salt level is ${nutrientLevel(product, "salt")}. Follow your clinician's individual guidance.`;
-      case "condition:kidney":
-        return `Open Food Facts values per 100 g — sodium: ${nutrient(product, "sodium")}; potassium: ${nutrient(product, "potassium")}; phosphorus: ${nutrient(product, "phosphorus")}; protein: ${nutrient(product, "proteins")}. Kidney diets are individual; the app cannot classify this product as safe or unsafe.`;
-      case "condition:lactose":
-        return `Open Food Facts lactose value per 100 g: ${nutrient(product, "lactose")}. The amount and your personal tolerance matter; this app cannot decide whether the product is suitable for you.`;
-      case "condition:other":
-        return "This condition is not mapped to a product decision. Review the listed ingredients and nutrition with a qualified clinician.";
-      default: return "";
+  function checkCondition(product, key) {
+    const singleLevel = (name, label) => {
+      const level = nutrientLevel(product, name).toLowerCase();
+      if (level === "low") return { type: "clear", message: `${label} level is listed as low; ${label.toLowerCase()} is ${nutrient(product, name)}.` };
+      return { type: "review", message: `${label} level is ${level}; ${label.toLowerCase()} is ${nutrient(product, name)}.` };
+    };
+    if (["condition:diabetes", "condition:prediabetes", "condition:triglycerides"].includes(key)) {
+      return singleLevel("sugars", "Sugar");
     }
+    if (key === "condition:hypertension") return singleLevel("salt", "Salt");
+    if (key === "condition:cholesterol") return singleLevel("saturated-fat", "Saturated fat");
+    if (key === "condition:heart") {
+      const salt = nutrientLevel(product, "salt").toLowerCase();
+      const satFat = nutrientLevel(product, "saturated-fat").toLowerCase();
+      if (salt === "low" && satFat === "low") return { type: "clear", message: "Salt and saturated-fat levels are both listed as low." };
+      return { type: "review", message: `Salt is ${salt} and saturated fat is ${satFat}.` };
+    }
+    if (key === "condition:kidney") return { type: "review", message: `Kidney limits vary; recorded values per 100 g are potassium ${nutrient(product, "potassium")}, phosphorus ${nutrient(product, "phosphorus")}, sodium ${nutrient(product, "sodium")}, and protein ${nutrient(product, "proteins")}.` };
+    if (key === "condition:other") return { type: "review", message: "This condition has no matching rule in this checker." };
+    return null;
   }
 
   function addFact(grid, label, value) {
@@ -363,22 +383,24 @@
     $("off-link").href = `https://world.openfoodfacts.org/product/${encodeURIComponent(product.code)}`;
     $("updated-at").textContent = product.last_modified_t ? `Record updated ${new Date(Number(product.last_modified_t) * 1000).toLocaleDateString()}` : "Update date not listed";
 
-    const decisions = selectedProfile.map(key => ({ key, ...(profileRule(key) ? checkProfile(product, key) : { type: "review", message: conditionMessage(product, key) }) }));
+    const decisions = selectedProfile.map(key => {
+      const result = profileRule(key) ? checkProfile(product, key) : checkCondition(product, key);
+      return { key, ...(result || { type: "review", message: "No matching check is available for this selection." }) };
+    });
 
-    const anyConflict = decisions.some(item => item.type === "conflict");
-    const anyTrace = decisions.some(item => item.type === "trace");
-    const anyUnknown = decisions.some(item => item.type === "unknown");
-    const anyReview = decisions.some(item => item.type === "review");
-    const unsafe = anyConflict || anyTrace || anyUnknown || anyReview;
+    const unsafe = decisions.some(item => item.type !== "clear");
     const overall = $("overall-status");
     overall.className = "overall-status";
-    if (unsafe) {
-      overall.classList.add("conflict");
-      overall.innerHTML = "<span class=\"status-indicator\">UNSAFE</span>";
-    } else {
-      overall.classList.add("no-match");
-      overall.innerHTML = "<span class=\"status-indicator\">SAFE</span>";
-    }
+    overall.classList.add(unsafe ? "conflict" : "no-match");
+    const indicator = document.createElement("span");
+    indicator.className = "status-indicator";
+    indicator.textContent = unsafe ? "UNSAFE" : "SAFE";
+    const explanation = document.createElement("p");
+    const reasons = decisions.filter(item => item.type !== "clear").map(item => `${profileNames[item.key]}: ${item.message}`);
+    explanation.textContent = unsafe
+      ? reasons.slice(0, 3).join(" ") + (reasons.length > 3 ? ` ${reasons.length - 3} more selected checks need review.` : "")
+      : "No selected trigger was found in the available Open Food Facts fields.";
+    overall.replaceChildren(indicator, explanation);
 
     const facts = $("product-facts");
     facts.replaceChildren();
@@ -389,21 +411,19 @@
     grid.className = "fact-grid";
     addFact(grid, "Listed allergens", product.allergens || (product.allergens_tags || []).join(", ") || "Not listed");
     addFact(grid, "Listed traces", product.traces || (product.traces_tags || []).join(", ") || "Not listed");
-    const selected = selectedProfile;
-    if (selected.includes("condition:diabetes")) {
-      addFact(grid, "Sugars level (OFF)", nutrientLevel(product, "sugars"));
-      addFact(grid, "Carbohydrates / 100 g", nutrient(product, "carbohydrates"));
+    const nutritionRows = new Map([
+      ["Energy", "energy-kcal"], ["Protein", "proteins"], ["Carbohydrates", "carbohydrates"],
+      ["Sugars", "sugars"], ["Fat", "fat"], ["Saturated fat", "saturated-fat"],
+      ["Fibre", "fiber"], ["Salt", "salt"]
+    ]);
+    if (selectedProfile.includes("condition:heart") || selectedProfile.includes("condition:kidney")) nutritionRows.set("Sodium", "sodium");
+    if (selectedProfile.includes("condition:kidney")) {
+      nutritionRows.set("Potassium", "potassium");
+      nutritionRows.set("Phosphorus", "phosphorus");
     }
-    if (selected.includes("condition:hypertension")) {
-      addFact(grid, "Salt level (OFF)", nutrientLevel(product, "salt"));
-      addFact(grid, "Salt / 100 g", nutrient(product, "salt"));
-    }
-    if (selected.includes("condition:kidney")) {
-      addFact(grid, "Potassium / 100 g", nutrient(product, "potassium"));
-      addFact(grid, "Phosphorus / 100 g", nutrient(product, "phosphorus"));
-      addFact(grid, "Protein / 100 g", nutrient(product, "proteins"));
-      addFact(grid, "Sodium / 100 g", nutrient(product, "sodium"));
-    }
+    if (selectedProfile.includes("condition:cholesterol")) nutritionRows.set("Cholesterol", "cholesterol");
+    if (selectedProfile.includes("condition:lactose")) nutritionRows.set("Lactose", "lactose");
+    nutritionRows.forEach((key, label) => addFact(grid, `${label} / 100 g`, nutrient(product, key)));
     facts.append(grid);
     const ingredientLine = document.createElement("p");
     ingredientLine.className = "raw-facts";
