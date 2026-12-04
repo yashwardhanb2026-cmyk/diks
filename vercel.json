@@ -4,6 +4,7 @@
   "builds": [
     { "src": "index.html", "use": "@vercel/static" },
     { "src": "*.css", "use": "@vercel/static" },
-    { "src": "app.js", "use": "@vercel/static" }
+    { "src": "app.js", "use": "@vercel/static" },
+    { "src": "api/food_scan.py", "use": "@vercel/python" }
   ]
 }

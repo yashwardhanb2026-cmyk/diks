@@ -99,7 +99,7 @@
         <input id="barcode-input" class="input-field" inputmode="numeric" autocomplete="off" placeholder="Enter product barcode" aria-label="Product barcode">
         <button id="lookup-btn" class="btn-primary" type="submit">Lookup</button>
       </form>
-      <div class="data-source-note"><span class="section-label">HOW THIS CHECK WORKS</span><p>Your profile stays in this page and only the barcode is looked up. Barcode reading only identifies the product. The result uses the Open Food Facts record for its listed ingredients, allergens, traces, and nutrition. Ingredient matching uses recorded allergen tags and common English terms, so translated or incomplete entries may be missed. No food-grade ML model or sample-product cache is used here.</p></div>
+      <div class="data-source-note"><span class="section-label">HOW THIS CHECK WORKS</span><p>Your selected profile is sent to this app's Python checker for the scan and is not stored by the app. Only the barcode is sent to Open Food Facts. Barcode reading only identifies the product. The result uses that record's listed ingredients, allergens, traces, and nutrition. Ingredient matching uses recorded allergen tags and common English terms, so translated or incomplete entries may be missed. No food-grade ML model or sample-product cache is used here.</p></div>
 
       <article id="result-card" class="result-card health-result" hidden aria-live="polite">
         <div class="product-meta">
